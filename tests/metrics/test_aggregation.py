@@ -859,6 +859,12 @@ def test_terminal_technical_grade_is_not_an_actor_failure():
     assert result['modes']['dom']['technical_failures'] == 1
     assert result['modes']['dom']['agent_failure_runs'] == 0
     assert result['modes']['dom']['agent_eligible_runs'] == 0
+    available = result['comparison_cohorts']['available_nontechnical']
+    assert available['dom_recordings'] == []
+    assert len(available['screenshot_recordings']) == 1
+    assert result['comparison_cohorts']['paired_nontechnical']['task_ids'] == []
+    assert result['comparison_cohorts']['matched_tasks']['task_ids'] == []
+    assert result['metric_policy']['completion_role'].startswith('Diagnostic only')
 
 @pytest.mark.usefixtures('no_network')
 def test_partial_failed_transport_has_no_model_turn_but_unknown_cost(tmp_path):

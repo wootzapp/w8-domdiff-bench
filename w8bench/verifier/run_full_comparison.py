@@ -22,7 +22,43 @@ from w8bench.run_paths import run_directory
 
 def _read_ledger(path):
     paths = [path] if isinstance(path, (str, Path)) else path
-    ledger = [json.loads(line) for item in paths for line in Path(item).read_text().splitlines() if line.strip()]
+    ledger = []
+    for item in paths:
+        ledger_path = Path(item).resolve()
+        rows = [json.loads(line) for line in ledger_path.read_text().splitlines() if line.strip()]
+        if ledger_path.parent.parent.name == "recordings":
+            workspace = ledger_path.parents[2]
+            for row in rows:
+                recorded = Path(row["recording"])
+                relative = Path("recordings", row["run_name"], row["arm"], row["task_id"])
+                if (".." in recorded.parts or recorded.parts[-4:] != relative.parts
+                        or row["run_name"] != ledger_path.parent.name):
+                    raise ValueError("recording path differs from its ledger identity")
+                original_workspace = recorded.parents[3]
+                locations = [(row, "recording", relative), (row, "scheduled_recording", relative),
+                    (row, "evaluation_path", Path("evaluations", row["run_name"], row["arm"], row["task_id"], "primary", "evaluation.json"))]
+                if row.get("rubric"):
+                    rubric = Path(row["rubric"])
+                    if ".." in rubric.parts or not rubric.is_relative_to(original_workspace):
+                        raise ValueError("rubric path escapes its recorded workspace")
+                    locations.append((row, "rubric", rubric.relative_to(original_workspace)))
+                for attempt in row.get("attempts", []):
+                    attempt_relative = relative if Path(attempt["recording"]) == original_workspace / relative else Path(
+                        "recordings", row["run_name"], "attempts", row["arm"], row["task_id"], f"attempt_{attempt['attempt_number']:02d}")
+                    locations.append((attempt, "recording", attempt_relative))
+                for owner, key, location in locations:
+                    if not owner.get(key):
+                        continue
+                    stored = Path(owner[key])
+                    if ".." in stored.parts or stored != original_workspace / location:
+                        raise ValueError(f"{key} path differs from its ledger identity")
+                    local = workspace / location
+                    if key == "rubric" and location == Path("data", "rubrics", f"{row['task_id']}.json") and not local.is_file():
+                        local = workspace / "rubrics" / f"{row['task_id']}.json"
+                    if not local.resolve().is_relative_to(workspace):
+                        raise ValueError(f"{key} path escapes the ledger workspace")
+                    owner[key] = str(local)
+        ledger.extend(rows)
     if not ledger:
         raise ValueError("empty attempt ledger")
     identities = [(row["task_id"], row["trial"], row["arm"]) for row in ledger]
@@ -332,36 +368,42 @@ def _paired_attempts(ledger, task_ids, records, *, allow_nonfresh=False):
 
 
 def _report_markdown(summary, pairs, reports):
-    lines = ["# DOM versus screenshot actor turns", "",
-        f"Scheduled tasks: {summary['scheduled_tasks']}; recorded pairs: {summary['paired_attempts']}; scheduled pairs: {len(pairs)}. No model calls were performed.", "",
-        "| Mode | Confirmed successes / attempts | Definitively graded | Mean actor turns (all attempts) | Rejected turns | Stall advisories |",
-        "|---|---:|---:|---:|---:|---:|"]
-    for mode, row in summary["modes"].items():
-        lines.append(f"| {mode} | {row['completion_counts'].get('success', 0)} / {row['attempted_runs']} | {row['definitively_graded_tasks']} | {row['mean_turns_all_attempts']} | {row['rejected_turns']} | {row['stall_advisory_matches']} |")
-    lines += ["", "| Mode | Actor-only tokens (known) | Matching native verifier | Matching-verifier tokens (known) | Actor + matching-verifier tokens | Complete runs |",
-        "|---|---:|---|---:|---:|---:|"]
-    for mode, row in summary["modes"].items():
-        arm = row["arm_token_usage"]
-        actor = arm["actor_usage"]["total_tokens"]
-        native = arm["matching_verifier_usage"]["total_tokens"]
-        combined, lower = arm["usage"]["total_tokens"], arm["known_usage_lower_bound"]["total_tokens"]
-        displayed = str(combined) if valid_token_component(combined) else f"≥ {lower}" if valid_token_component(lower) else "unknown"
-        lines.append(f"| {mode} | {actor if valid_token_component(actor) else 'unknown'} | {arm['matching_verifier']} | {native if valid_token_component(native) else 'unknown'} | {displayed} | {arm['complete_runs']} / {arm['attempted_runs']} |")
-    lines += ["", "Arm tokens include the actor and its matching native verifier. Both native verifiers still run for each recording; all judge cost streams remain separate.",
-        "Component columns show known recorded usage; ≥ marks a lower bound. Actor tokens per turn remain actor-only."]
-    lines += ["", "| Mode | k | pass@k confirmed lower | Possible upper |", "|---|---:|---:|---:|"]
-    for mode in ("dom", "screenshot"):
-        for k, estimate in summary["modes"][mode]["pass_at_k"].items():
-            lines.append(f"| {mode} | {k} | {estimate['confirmed_lower']:.4f} | {estimate['possible_upper']:.4f} |")
-    lines += ["", "| Actor arm | Evidence category | Screenshot losses | DOM losses |",
-        "|---|---|---:|---:|"]
-    for arm in ("dom", "screenshot"):
-        for category, counts in summary["modes"][arm].get("evidence_loss_categories", {}).get("counts", {}).items():
-            lines.append(f"| {arm} | {category} | {counts['screenshot']} | {counts['dom_model']} |")
-    lines += ["", "Categories annotate the missing evidence, not its capture mechanism. Unclassified findings retain their loss flags.",
-        "", "pass@k requires at least one success among k attempts; all-trials reliability is reported separately.",
-        "Per-task criterion results and pass@k are in per_task.json; actor/judge usage and error coverage are in summary.json.",
-        "", f"Both-successful matched trial/task pairs: {summary['both_successful_pairs']}.", "", *summary["denominator_notes"], "", *reports]
+    primary = summary["comparison_cohorts"][summary["metric_policy"]["primary_cohort"]]
+    lines = ["# DOM and screenshot results", "",
+        f"Scheduled tasks: {summary['scheduled_tasks']}; recorded pairs: {summary['paired_attempts']}; scheduled pairs: {len(pairs)}.", "",
+        "The primary comparison retains tasks with nontechnical final recordings in both arms in every selected trial. Completion grades are diagnostic and do not select this cohort.", "",
+        "| Cohort | Tasks | DOM recordings | Screenshot recordings |", "|---|---:|---:|---:|"]
+    for name, cohort in summary["comparison_cohorts"].items():
+        lines.append(f"| {name} | {len(cohort['task_ids'])} | {len(cohort['dom_recordings'])} | {len(cohort['screenshot_recordings'])} |")
+    lines += ["", "| Arm | Actor turns | Actor + matching verifier tokens | Actor + both verifiers tokens | Actor-only tokens |",
+        "|---|---:|---:|---:|---:|"]
+    for mode, row in primary["modes"].items():
+        totals = row["comparison_token_totals"]
+        values = []
+        for scope in ("actor_plus_matching_verifier", "actor_plus_both_verifiers", "actor_only"):
+            value = totals[scope]["total_tokens"]
+            values.append(str(value["reported_tokens"]) if value["coverage"] == "complete" else f"≥ {value['reported_tokens']}" if value["reported_tokens"] is not None else "unknown")
+        lines.append(f"| {mode} | {row['actor_turns']} | {' | '.join(values)} |")
+    lines += ["", "Tokens are provider-reported totals; cached input and reasoning are subsets. Component and cost coverage are separate. A ≥ value is a known-usage lower bound.", "",
+        "| Trial | Driving arm | Screenshot losses | DOM losses |", "|---|---|---:|---:|"]
+    for trial, modes in primary["runs"].items():
+        for mode, row in modes.items():
+            losses = row["evidence_audit"]
+            cells = []
+            for key in ("screenshot_evidence_loss", "dom_model_evidence_loss"):
+                value = losses[key]
+                cells.append(f"{value['count']} / {value['denominator']} ({100 * value['rate']:.2f}%)" if value['rate'] is not None else "unavailable")
+            lines.append(f"| {trial} | {mode} | {' | '.join(cells)} |")
+    lines += ["", "Each directional loss compares formats from the same recording. Driving arms remain separate; missing audits are not zero loss.", "",
+        "| Driving arm | Evidence category | Screenshot losses | DOM losses |", "|---|---|---:|---:|"]
+    for mode, row in primary["modes"].items():
+        for category, counts in row.get("evidence_loss_categories", {}).get("counts", {}).items():
+            lines.append(f"| {mode} | {category} | {counts['screenshot']} | {counts['dom_model']} |")
+    lines += ["", "Categories describe missing evidence and do not change accepted loss flags. Unclassified findings retain their loss flags.", "",
+        "Technical outcomes and completion grades remain in the full-schedule diagnostics in summary.json. Prior technical-attempt costs and excluded final-attempt costs remain in full-experiment accounting; they do not enter comparison tokens or evidence loss.", "",
+        "The available_nontechnical cohort excludes each technical final recording. paired_nontechnical also requires both arms of each task/trial. matched_tasks retains the same tasks across all selected trials.", "",
+        "Actor tokens per turn use received actor responses only; judge usage never enters that denominator. Completion success rates and pass@k are diagnostic fields, not ranking metrics.", "",
+        "All calculations read saved receipts without model calls. Per-task records are in per_task.json; source bindings and full diagnostics are in pairs.json and summary.json."]
     return "\n".join(lines) + "\n"
 
 
@@ -386,7 +428,7 @@ def _write_reports(output, indexed, summary, pairs, reports):
     for pair in pairs:
         for arm in ("dom", "screenshot"):
             row = pair[arm]
-            if row.get("evidence_audit_status") != "complete":
+            if row.get("technical_failure") or row.get("evidence_audit_status") != "complete":
                 continue
             evaluation = row.get("evaluation") or {}
             stage = evaluation.get("stages", {}).get("audit", {})
@@ -400,6 +442,11 @@ def _write_reports(output, indexed, summary, pairs, reports):
                 raise ValueError("Category report belongs to a different recording")
             findings.extend(_loss_categories({pair["task_id"]: {"audit": audit, "path": audit_path}},
                 {pair["task_id"]}, evaluation["trial_id"], {"inventory": set(), "adjudication": set()}))
+            workspace = next(parent.parent for parent in audit_path.parents if parent.name == "evaluations")
+            for finding in findings:
+                path = Path(finding["source"])
+                if path.is_absolute():
+                    finding["source"] = path.relative_to(workspace).as_posix()
     for arm in ("dom", "screenshot"):
         selected = [finding for finding in findings if finding["actor_arm"] == arm]
         summary["modes"][arm]["evidence_loss_categories"] = {
@@ -409,12 +456,28 @@ def _write_reports(output, indexed, summary, pairs, reports):
             "labelled_losses": sum(finding["category"] != "Unclassified" for finding in selected),
             "unclassified_losses": sum(finding["category"] == "Unclassified" for finding in selected),
             "policy": "Reviewed source-gap annotations; categories do not change audit decisions."}
-    with (output / "evidence_categories.tsv").open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=["run_name", "actor_arm", "judge_profile", "recording_sha256",
-            "task", "criterion_index", "representation", "category", "rationale", "finding_sha256", "source"],
-            delimiter="\t", lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(findings)
+    for cohort in summary["comparison_cohorts"].values():
+        for arm in ("dom", "screenshot"):
+            if arm not in cohort["modes"]:
+                continue
+            identities = {item["recording_sha256"] for item in cohort[arm + "_recordings"]}
+            selected = [finding for finding in findings if finding["actor_arm"] == arm and finding["recording_sha256"] in identities]
+            cohort["modes"][arm]["evidence_loss_categories"] = {
+                "counts": {category: {side: sum(finding["category"] == category and finding["representation"] == side
+                    for finding in selected) for side in ("screenshot", "dom_model")}
+                    for category in sorted({finding["category"] for finding in selected})},
+                "labelled_losses": sum(finding["category"] != "Unclassified" for finding in selected),
+                "unclassified_losses": sum(finding["category"] == "Unclassified" for finding in selected)}
+    primary = summary["comparison_cohorts"][summary["metric_policy"]["primary_cohort"]]
+    identities = {item["recording_sha256"] for arm in ("dom", "screenshot") for item in primary[arm + "_recordings"]}
+    for name, selected in (("evidence_categories.tsv", [finding for finding in findings if finding["recording_sha256"] in identities]),
+                           ("available_evidence_categories.tsv", findings)):
+        with (output / name).open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=["run_name", "actor_arm", "judge_profile", "recording_sha256",
+                "task", "criterion_index", "representation", "category", "rationale", "finding_sha256", "source"],
+                delimiter="\t", lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(selected)
     write_json(output / "summary.json", summary)
     write_json(output / "pairs.json", pairs)
     write_json(output / "per_task.json", summary["per_task"])

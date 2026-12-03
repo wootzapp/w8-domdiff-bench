@@ -78,6 +78,9 @@ def _run_manifest(root, driver_arms):
         entries, trial_ids, arms = [], set(), set()
         for evaluation_path in evaluations:
             evaluation = json.loads(evaluation_path.read_text())
+            if any(not isinstance(evaluation.get(key), str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", evaluation[key])
+                    for key in ("trial_id", "actor_arm", "task_id")) or evaluation["actor_arm"] not in {"dom", "screenshot"}:
+                raise ValueError("Invalid evaluation task, arm or trial identity")
             trial_ids.add(evaluation["trial_id"])
             arms.add(evaluation["actor_arm"])
             audit = evaluation.get("stages", {}).get("audit", {})
@@ -89,7 +92,8 @@ def _run_manifest(root, driver_arms):
                 "evaluation_status": "complete" if audit_path else "not_scored",
                 "captured_states": len(evaluation.get("coverage", {}).get("states", [])),
                 "unscored_reason": audit.get("reason") or audit.get("status", "not_run"),
-                "recording_sha256": evaluation["recording_sha256"]})
+                "recording_sha256": evaluation["recording_sha256"],
+                "recording": str(project_root / "recordings" / evaluation["trial_id"] / evaluation["actor_arm"] / evaluation["task_id"])})
         if len(trial_ids) != 1 or len(arms) != 1:
             raise ValueError("Each audit input root must contain exactly one actor arm and trial")
         run_name = next(iter(trial_ids))
@@ -243,12 +247,19 @@ def _run_catalog(root, manifest, run_name, tasks, catalog, expected_tasks, exclu
 
 
 def _recording_identity(root, project_root, run_name, alias, entry, indexed, recording_sources, recording_identities, *, allow_nonfresh=False):
-    source = Path(indexed.get(alias, {}).get("recording") or f"recordings/{root.name}/{alias}")
+    context = (entry["audit"].get("shared_trajectory") or {}).get("evaluation_context") or {}
+    relative = Path("recordings", run_name, context["actor_arm"], alias) if context else Path("recordings", root.name, alias)
+    source = Path(indexed.get(alias, {}).get("recording") or relative)
+    if ".." in source.parts:
+        raise ValueError(f"Recording source escapes the run workspace: {alias}")
+    if source.is_absolute() and not source.is_relative_to(project_root) and context:
+        if source.parts[-len(relative.parts):] != relative.parts:
+            raise ValueError(f"Recording source escapes the run workspace: {alias}")
+        source = project_root / relative
     source = (project_root / source).resolve() if not source.is_absolute() else source.resolve()
     if not source.is_relative_to(project_root):
         raise ValueError(f"Recording source escapes the run workspace: {alias}")
     source_manifest = source / "manifest.json"
-    context = (entry["audit"].get("shared_trajectory") or {}).get("evaluation_context") or {}
     identity = (alias, context["recording_sha256"], context["actor_arm"], context["trial_id"]) if context else None
     if context:
         source_identity = (alias, context["recording_sha256"], context["actor_arm"])

@@ -417,6 +417,39 @@ def _group_metrics(target, mode, selected):
     arm_tokens["coverage"] = ("complete" if all(valid_token_component(value) for value in arm_tokens["usage"].values())
         else "partial" if any(valid_token_component(value) for value in arm_tokens["known_usage_lower_bound"].values()) else "unknown")
     metrics["arm_token_usage"] = arm_tokens
+    native_totals = {}
+    for verifier in ("dom_model", "screenshot_verifier"):
+        members = [stream for row in rows for name, stream in row.get("judge_usage_streams", {}).items()
+            if name.split(":")[0] == verifier]
+        native_totals[verifier] = {}
+        for component in ("input_tokens", "output_tokens", "total_tokens"):
+            values = [(stream.get("usage") or {}).get(component) for stream in members]
+            known = [value for value in values if valid_token_component(value)]
+            calls = sum(stream.get("calls", 0) for stream in members if type(stream.get("calls")) is int)
+            known_calls = sum((stream.get("usage") or {}).get("usage_known_calls", {}).get(component,
+                stream.get("calls", 0) if stream.get("usage_coverage") == "complete" else 0)
+                for stream in members)
+            native_totals[verifier][component] = {"reported_tokens": sum(known) if known else None,
+                "calls": calls, "known_calls": known_calls,
+                "coverage": "complete" if members and all(type(stream.get("calls")) is int for stream in members)
+                    and len(known) == len(members) and known_calls == calls else "partial" if known else "none"}
+    metrics["native_token_usage"] = native_totals
+    metrics["comparison_token_totals"] = {}
+    for scope, verifiers in (("actor_plus_matching_verifier", (matching_verifier,)),
+                              ("actor_plus_both_verifiers", ("dom_model", "screenshot_verifier")), ("actor_only", ())):
+        for component in ("input_tokens", "output_tokens", "total_tokens"):
+            actor_values = [row["token_usage"].get(component) for row in rows]
+            native = [native_totals[verifier][component] for verifier in verifiers]
+            values = [value for value in actor_values if valid_token_component(value)]
+            values.extend(value["reported_tokens"] for value in native if valid_token_component(value["reported_tokens"]))
+            actor_complete = all(row.get("turns_complete", True) and all(
+                (row.get("token_usage_known_calls", {}).get(key) == row["model_turns"]
+                    if key in row.get("token_usage_known_calls", {}) else not row.get("turns_missing_usage", 0))
+                for key in (("input_tokens", "output_tokens") if component == "total_tokens" else (component,))) for row in rows)
+            complete = actor_complete and len(values) == len(rows) + len(native) and all(value["coverage"] == "complete" for value in native)
+            metrics["comparison_token_totals"].setdefault(scope, {})[component] = {
+                "reported_tokens": sum(values) if values else None,
+                "coverage": "complete" if complete else "partial" if values else "none"}
     distributions = _distributions(rows)
     tpt = _tokens_per_turn(rows)
     streams = _judge_streams(rows)
@@ -540,4 +573,59 @@ def aggregate(pairs: list[dict[str, Any]], *, pass_k: list[int] | None = None) -
     result["native_model_mismatches"] = [finding for pair in pairs for mode in ("dom", "screenshot")
                                           for finding in pair[mode].get("native_model_mismatches", [])]
     _paired_outcomes(result, pairs)
+    result["metric_policy"] = {
+        "version": "nontechnical-comparison/v1",
+        "primary_cohort": "matched_tasks",
+        "comparison_metrics": ["actor_model_turns", "actor_plus_matching_verifier_tokens", "actor_plus_both_verifiers_tokens", "actor_tokens", "evidence_loss"],
+        "completion_role": "Diagnostic only; completion does not select the comparison cohort.",
+        "technical_outcomes": "Final technical failures are excluded from comparison usage and evidence loss; full ledger and cost accounting remain separate.",
+        "percentage_denominator": "Screenshot-arm total for actor comparisons; screenshot loss for within-recording format reductions.",
+    }
+    paired = [pair for pair in pairs if all(not pair[mode].get("technical_failure")
+        and pair[mode].get("recording_available", True) for mode in ("dom", "screenshot"))]
+    paired_ids = {(pair["task_id"], str(pair.get("trial_id"))) for pair in paired}
+    matched = {task_id for task_id, attempts in by_task.items()
+        if all((task_id, str(pair.get("trial_id"))) in paired_ids for pair in attempts)}
+    result["comparison_cohorts"] = {}
+    for name, selected in (("available_nontechnical", pairs), ("paired_nontechnical", paired),
+                           ("matched_tasks", [pair for pair in paired if pair["task_id"] in matched])):
+        cohort = {"task_ids": sorted({pair["task_id"] for pair in selected}), "modes": {}, "runs": {}}
+        for mode in ("dom", "screenshot"):
+            eligible = [pair for pair in selected if not pair[mode].get("technical_failure")
+                and pair[mode].get("recording_available", True)]
+            cohort[mode + "_recordings"] = [{"task_id": pair["task_id"], "trial_id": pair.get("trial_id"),
+                "recording_sha256": pair[mode].get("recording_sha256")} for pair in eligible]
+            for trial in [None, *sorted({str(pair.get("trial_id")) for pair in eligible})]:
+                group = [pair for pair in eligible if trial is None or str(pair.get("trial_id")) == trial]
+                if not group:
+                    continue
+                target = cohort["modes"] if trial is None else cohort["runs"].setdefault(trial, {})
+                target[mode] = _mode_metrics([pair[mode] for pair in group], len({pair["task_id"] for pair in group}))
+                _group_metrics(target, mode, group)
+                target[mode]["comparison_recordings"] = len(group)
+            for difficulty in ("easy", "medium", "hard", "complex", "unknown"):
+                group = [pair for pair in eligible if str(pair.get("difficulty") or pair.get("category") or "unknown").lower() == difficulty]
+                if group:
+                    target = cohort.setdefault("categories", {}).setdefault(difficulty, {})
+                    target[mode] = _mode_metrics([pair[mode] for pair in group], len({pair["task_id"] for pair in group}))
+                    _group_metrics(target, mode, group)
+        result["comparison_cohorts"][name] = cohort
+    primary = result["comparison_cohorts"]["matched_tasks"]
+    primary["evidence_confidence_intervals"] = {}
+    for mode in ("dom", "screenshot"):
+        clusters = []
+        for task_id in sorted(matched):
+            observations = []
+            for pair in sorted(by_task[task_id], key=lambda value: str(value.get("trial_id"))):
+                audit = pair[mode].get("evidence_audit") or {}
+                screenshot, dom = audit.get("screenshot_evidence_loss", {}), audit.get("dom_model_evidence_loss", {})
+                if (not screenshot.get("denominator") or screenshot.get("denominator") != dom.get("denominator")
+                        or not all(valid_token_component(value.get("count")) for value in (screenshot, dom))):
+                    break
+                observations.append((screenshot["denominator"], screenshot["count"], dom["count"]))
+            if len(observations) == len(by_task[task_id]):
+                clusters.append(observations)
+        if clusters and len(clusters) == len(matched):
+            from .aggregate_runs import hierarchical_intervals
+            primary["evidence_confidence_intervals"][mode] = hierarchical_intervals(clusters)
     return result

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -104,9 +105,19 @@ def _load_receipts(recording, source, task, manifest, partial):
     grade = read_object(grade_path) if grade_path.is_file() and not partial and evaluation is None else None
     stages = (evaluation or {}).get("stages", {})
     if grade is None and stages.get("paired_completion", {}).get("result"):
-        result = Path(stages["paired_completion"]["result"])
+        stage = stages["paired_completion"]
+        result = Path(stage["result"])
         if result.resolve() != grade_path.resolve():
+            workspace = next((parent.parent for parent in task_root.parents if parent.name == "evaluations"), None)
+            relative = grade_path.relative_to(workspace) if workspace is not None else None
+            if (relative is None or ".." in result.parts or result.parts[-len(relative.parts):] != relative.parts
+                    or not stage.get("result_sha256")):
+                raise ValueError("primary completion result is outside its evaluation folder")
+            result = grade_path
+        if not result.resolve().is_relative_to(task_root.resolve()):
             raise ValueError("primary completion result is outside its evaluation folder")
+        if stage.get("result_sha256") and hashlib.sha256(result.read_bytes()).hexdigest() != stage["result_sha256"]:
+            raise ValueError("primary completion result artifact changed")
         grade = read_object(result)
     if grade is not None and (grade.get("recording_sha256") != recording["recording_sha256"] or
             grade.get("observation_mode") != task["observation_mode"] or grade.get("task_id") != task["source_task_id"]):
@@ -294,6 +305,25 @@ def _combine_attempt_usage(streams):
 
 
 def _evaluation_streams(stages, evaluation, evaluation_path, grade, secondary):
+    from copy import deepcopy
+    stages = deepcopy(stages)
+    for name in ("dom_model", "screenshot_verifier"):
+        for attempt in stages.get(name, {}).get("attempt_history", []):
+            for filename, snapshot in attempt.get("artifact_snapshots", {}).items():
+                if filename != "run_metrics.json" or attempt.get("provider_call_metrics"):
+                    continue
+                stored = Path(snapshot["path"])
+                if stored.resolve().is_relative_to(evaluation_path.parent.resolve()):
+                    continue
+                relative = Path("_attempts", name, stored.parent.name, filename)
+                if (".." in stored.parts or Path(filename).name != filename
+                        or not re.fullmatch(r"attempt_\d+", stored.parent.name)
+                        or stored.parts[-len(relative.parts):] != relative.parts):
+                    raise ValueError("historical verifier accounting artifact changed")
+                local = evaluation_path.parent / relative
+                if not local.resolve().is_relative_to(evaluation_path.parent.resolve()):
+                    raise ValueError("historical verifier accounting artifact changed")
+                snapshot["path"] = str(local)
     streams = _completion_streams(grade, secondary)
     _verifier_streams(streams, stages, evaluation_path)
     audit = _audit_streams(streams, stages)

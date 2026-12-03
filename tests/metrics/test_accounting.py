@@ -118,6 +118,11 @@ def test_actor_tpt_uses_separate_known_call_denominators_and_preserves_missing_u
     assert result["arm_token_usage"]["coverage"] == "partial"
     assert result["arm_token_usage"]["usage"]["total_tokens"] is None
     assert result["arm_token_usage"]["known_usage_lower_bound"]["total_tokens"] == 700
+    from w8bench.verifier.paired_metrics import _group_metrics
+    accounting = {}
+    _group_metrics(accounting, "dom", [{"dom": result}])
+    reported = accounting["dom"]["comparison_token_totals"]["actor_only"]["total_tokens"]
+    assert reported == {"reported_tokens": 700, "coverage": "partial"}
 
 @pytest.mark.usefixtures('no_network')
 def test_actor_hard_cap_and_output_limit_rates_include_all_recorded_calls(run_pair):
