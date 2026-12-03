@@ -1,91 +1,534 @@
-# w8-domdiff-bench
+# Browser Observations and Evidence Gaps: A Paired Study of Screenshots and DOM
 
-`w8-domdiff-bench` compares browser task execution with DOM and screenshot
-observations. Each task runs in both arms with an explicit positive number of
-trials. The actors receive only their selected page observation; the recorder
-privately saves both formats for each state.
+**WootzApp**
 
-The catalog contains 40 public, read-only tasks: 10 each at easy, medium, hard
-and complex difficulty. Both arms use the same actor settings and frozen task
-criteria. A ledger records paired alternating order, fresh-browser attempts,
-technical outcomes and grading coverage.
+## Contents
 
-The [published dataset](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture)
-contains the catalog, frozen rubrics, recordings, trajectories and evaluations.
-Download the catalog and rubrics through the [runbook](docs/runbook.md#get-the-benchmark-and-install-python)
-before recording or running the offline checks.
+- [Abstract](#abstract)
+- [1. Introduction](#1-introduction)
+- [2. Related Work](#2-related-work)
+- [3. Problem Definition](#3-problem-definition)
+- [4. Study Design](#4-study-design)
+- [5. Dataset and Experimental Setup](#5-dataset-and-experimental-setup)
+- [6. Results](#6-results)
+- [7. Discussion](#7-discussion)
+- [8. Limitations](#8-limitations)
+- [9. Conclusion](#9-conclusion)
+- [Data and Code Availability](#data-and-code-availability)
+- [Responsible Use](#responsible-use)
+- [10. References](#10-references)
+- [Appendix A. Formal Definitions and Equations](#appendix-a-formal-definitions-and-equations)
+- [Appendix B. Recording and Verifier Implementation Details](#appendix-b-recording-and-verifier-implementation-details)
+- [Appendix C. Dataset Provenance and Audit-Label Reconstruction](#appendix-c-dataset-provenance-and-audit-label-reconstruction)
+- [Appendix D. Full Statistical Reanalysis](#appendix-d-full-statistical-reanalysis)
+- [Appendix E. Complete Tables and Reproducibility Materials](#appendix-e-complete-tables-and-reproducibility-materials)
 
-Evaluation measures completion, model turns, token usage, tokens per model turn
-and evidence loss. Completion uses common paired evidence. Each recording's evidence
-loss compares only its own screenshots with its DOM; the two driving arms
-remain separate. Arm token comparison includes the actor and its matching native
-verifier: DOM plus DOM verification, or screenshots plus screenshot verification.
-Actor-only usage and tokens per turn remain separate. All evaluation usage and
-cost streams remain visible for full-experiment accounting.
+## Abstract
 
-## Documentation
+Browser observations affect both the work an acting model performs and the evidence available to assess that work. `w8-domdiff-bench` compares two independent actors on the same public-web tasks: one receives compact DOM text and executable references, and the other receives viewport screenshots. Every recording privately retains both formats, allowing evidence loss to be measured within the same execution. The release contains 40 tasks, three trials in both arms, 240 final actor recordings, frozen rubrics, verifier outputs and adjudicated audits. Technical-failure recordings are excluded from token and evidence-loss comparisons. The primary matched panel contains 38 tasks observed in every arm and trial. On this panel, the DOM arm uses 14.42% fewer model turns, 7.73% fewer actor-plus-matching-verifier tokens, 10.48% fewer actor-plus-both-verifiers tokens and 3.15% fewer actor-only tokens. In DOM-driven recordings, screenshot/DOM loss rates are 6.73%/3.20%; in screenshot-driven recordings they are 0.44%/3.31%. The reversal across driving arms makes a single format ranking incomplete. Model turns and actor-plus-matching-verifier tokens measure execution and verification work; directional evidence loss measures differences between saved representations. Completion grades remain diagnostic. The findings concern these recorded tasks and model judgments, rather than a general ranking of observation formats.
 
-| Read in order | What it covers |
-| --- | --- |
+## 1. Introduction
+
+A browser actor must decide what to inspect, which action to take and when to answer. Its observation format influences the information available at each turn. Evaluating the resulting execution introduces a second question: whether the saved observations preserve the facts needed to assess it. Execution efficiency and retained evidence therefore require separate measurements.
+
+DOM text can preserve exact names, values and accessible relationships from selected page elements. Screenshots retain rendered layout, images and visual context. Neither representation completely describes the browser state. The study asks:
+
+> How do DOM-conditioned and screenshot-conditioned actors differ in model turns and token usage, and which required facts does each saved representation retain within their executions?
+
+We use the same actor model, task criteria, browser build and shared controls in both arms. The actors have independent browser profiles, memory and trajectories. Every state records screenshots and structured DOM privately; only the selected observation reaches the actor. Two native verifiers and an evidence inventory examine each recording, followed by final adjudication of directional loss.
+
+Evidence is paired inside one recording. Screenshots from a DOM-driven execution are compared with that execution's DOM, and screenshots from a screenshot-driven execution are compared with its own DOM. Comparing one arm's screenshots with the other's DOM would confound recording coverage with the pages and states selected by the actor.
+
+The companion [browser-agent-tasks dataset](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture) contains the task definitions, frozen rubrics, raw observations, action histories, final answers and saved judgments. The framework contributes:
+
+- Independent DOM and screenshot actor arms with common settings, explicit targeting contracts and complete turn/token receipts.
+- Private paired capture and within-recording evidence audits, with source identity, state coverage and driving arm retained.
+- An offline comparison of repeated trials, including technical exclusions, matched cohorts, evidence categories and separately accounted judge usage.
+
+## 2. Related Work
+
+### 2.1 Browser Benchmarks and Observation Interfaces
+
+WebArena evaluates functional task completion in reproducible browser environments ([Zhou et al. 2024](https://proceedings.iclr.cc/paper_files/paper/2024/hash/4410c0711e9154a7a2d26f9b3816d1ef-Abstract-Conference.html)). VisualWebArena includes tasks requiring visual understanding ([Koh et al. 2024](https://doi.org/10.18653/v1/2024.acl-long.50)). BrowserGym standardizes browser task interfaces and exposes screenshots, DOM and accessibility structures, tab metadata and action feedback ([Le Sellier de Chezelles et al. 2025](https://openreview.net/forum?id=5298fKGmv3)).
+
+These systems provide tasks and observation interfaces. Our comparison separates actor work from the evidence retained in the two recordings of each visited state.
+
+### 2.2 Trajectory Verification
+
+WebVoyager uses multimodal evaluation for live-web tasks ([He et al. 2024](https://doi.org/10.18653/v1/2024.acl-long.371)). WebJudge selects relevant intermediate screenshots to assess completion ([Xue et al. 2025](https://openreview.net/forum?id=6jZi4HSs6o)). The native screenshot verifier follows Universal Verifier's rubric-centered workflow ([Rosset et al. 2026](#ref-rosset-2026)).
+
+Verifier disagreement alone does not establish missing evidence. The source audit examines both saved channels and records whether the required support is absent from one format or available but overlooked by a verifier. These are different outcomes.
+
+### 2.3 Observation Reduction and Evidence Retention
+
+Compact observations can reduce repeated context while changing what facts and relationships survive. DOM-model text groups captured content, tables, media, controls and scroll regions into a state description. The comparison evaluates this representation against screenshots; it does not isolate its contribution against an ordinary DOM dump, an accessibility tree or another text projection.
+
+### 2.4 Positioning DOM-diff Optimized
+
+DOM-diff Optimized is the compact text representation written to `dom_model.txt`. Each file describes a captured state directly. Readers do not reconstruct it from differences between files. Structured capture and text projection refer to the same raw snapshot, and the screenshot is acquired within that state's recorded interval. This identifies the compared artifacts without assuming they retain identical coverage.
+
+## 3. Problem Definition
+
+A **task** specifies the instruction, start URL, stopping condition and constraints. A **trial** repeats the task in both actor arms. A **recording** is one actor attempt, consisting of the initial state, executed actions, subsequent states and final answer. A frozen **rubric** supplies the same criteria across arms and trials.
+
+A criterion can require exact text, a numeric value, an observed setting, a table row or a relationship between a label and its value. A **directional evidence loss** occurs when criterion-required support is absent from one representation but present in the other representation of the same recording. Each criterion contributes at most one loss per format. Different required items can be lost on each side, so a criterion can have both loss flags.
+
+An item absent from both formats is not detectable as directional loss. A no-loss flag therefore does not establish complete evidence. Availability is assessed with the shared task, executed-action history and verified observed-URL timeline. An instruction is not proof that its requested action occurred, and an actor's final claim is not independent page evidence.
+
+**Model turns** count received actor responses, including rejected proposals, malformed responses and termination. Failed transport attempts are separate. **Arm comparison tokens** include the actor and only its matching native verifier: DOM verification in the DOM arm and screenshot verification in the screenshot arm. **Actor-plus-both-verifiers tokens** additionally include the opposite native verifier. **Actor-only tokens** are provider-reported input and output tokens for received responses; cached input and reasoning are subsets, not additional usage. Transport-only attempts and the other judge stages remain separately accounted overhead.
+
+## 4. Study Design
+
+### 4.1 Paired Comparison
+
+The two actors independently perform each task. The first arm alternates across tasks and trials, and every actor attempt starts with a fresh browser profile. Task definitions and frozen rubrics are shared. The actor model and common request controls are equal; modality-specific observations and targeting differ.
+
+```mermaid
+flowchart TD
+    T["Task definition"] --> A["DOM actor: text + executable refs"]
+    T --> B["Screenshot actor: viewport image"]
+    K["Frozen rubric"] -.-> E
+    K -.-> F
+    K -.-> G
+    K -.-> H
+    A --> C["Private paired states<br/>DOM-driven recording"]
+    B --> D["Private paired states<br/>Screenshot-driven recording"]
+    C --> E["DOM + screenshot native verifiers"]
+    D --> F["DOM + screenshot native verifiers"]
+    C --> G["Inventory + adjudication<br/>Same-run DOM and screenshot loss"]
+    D --> H["Inventory + adjudication<br/>Same-run DOM and screenshot loss"]
+    E -.-> G
+    F -.-> H
+    A --> Q["Model turns<br/>Tokens: actor + DOM verifier"]
+    E -->|"Matching verifier usage"| Q
+    B --> R["Model turns<br/>Tokens: actor + screenshot verifier"]
+    F -->|"Matching verifier usage"| R
+    Q --> Z["Matched comparisons<br/>Usage, directional losses and coverage"]
+    R --> Z
+    G --> Z
+    H --> Z
+    C -.-> P["Separate paired-completion grades<br/>Diagnostic only"]
+    D -.-> P
+    K -.-> P
+    classDef dom fill:#e8f3fb,stroke:#287bb7,color:#172b3a;
+    classDef screen fill:#fff0df,stroke:#e88a23,color:#382516;
+    class A,C,E,G,Q dom;
+    class B,D,F,H,R screen;
+```
+
+*Figure 1. Each actor receives its own observation and task context; the frozen rubric enters judging. Paired capture supplies both formats to that recording's judges. Matching-verifier usage enters the arm token comparison, while completion stays diagnostic.*
+
+### 4.2 Recording Channels
+
+The DOM actor sees `dom_model.txt` and viewport-filtered executable references. Numeric ChromiumRL IDs are masked in model text. The screenshot actor sees the saved viewport PNG once per request with global `MEDIA_RESOLUTION_HIGH`. Both receive the task, current URL, turn budget, memory and standardized recent action statuses. Raw backend diagnostics, private target descriptions and stall advisories do not reach either actor.
+
+Selection is viewport-oriented, but retained content differs inherently. DOM can include accessible names, collapsed content or text extending beyond selected element bounds. Screenshots can show iframe, shadow-root, image, canvas and CSS-generated content absent from the DOM projection. The browser's visible-text handling for scrolled inline-rich paragraphs covers `<p>` elements; other blocks have separate capture behavior. An empty export, including a PDF viewer, is a valid DOM observation with `[No exportable DOM content]`; it is not supplemented with OCR or extracted PDF text.
+
+Raw DOM, screenshot and DOM-arm references are acquired before bulk projection and writing. Capture metadata records target identity, ordering, timings, URL/loader changes and observed content/paint activity. Sequential capture can still record temporal differences. Audit decisions use states with both formats captured and no navigation during acquisition; a captured empty DOM export counts as present.
+
+### 4.3 Source Audit
+
+Both native verifiers use the same frozen rubric and executed-action history. The screenshot verifier receives its saved images, and the DOM verifier receives its saved text. Inventory and adjudication receive both formats from that recording, the shared context and both native results. The native evidence selection budget is five items per criterion with one voting instance; the audit receives the full eligible paired evidence rather than only the nominated items.
+
+Inventory uses `gemini-3.1-pro-preview` and adjudication uses `gemini-4-argon`. Saved findings include configured and returned models, generation settings, usage, validation attempts, rubric/source fingerprints, explanations and citations. These are automated judgments; artifact checks do not independently establish annotation accuracy.
+
+### 4.4 Loss Categories and Coverage
+
+Each positive representation/criterion finding receives one primary evidence category, linked to the saved adjudicated finding by hash. Categories describe the missing support rather than its capture mechanism.
+
+| Category | Required evidence concerned |
+|---|---|
+| Exact text and values | Precise names, wording, numbers, dates or notation. |
+| URLs | Exact page, record or endpoint identity and its association. |
+| Control states | Whether a control is checked, selected, enabled or otherwise set. |
+| Table entries | A row, required fields or their row-level associations. |
+| Label–value links | The connection between a label or heading and its value. |
+| Capture omissions | A required record, section, list boundary or substantial field description. |
+| Rules and conditions | A requirement, exception, permission or restriction. |
+| Explanations and limitations | A definition, causal explanation or qualification. |
+
+The vocabulary is open. Ambiguous or unannotated findings remain `Unclassified`; their loss flags are preserved. [Evidence categories](docs/evidence-categories.md) defines annotation identity and review rules. Coverage records distinguish missing files, valid empty exports and navigation-flagged states.
+
+### 4.5 Counts and Rates
+
+The final technical outcome determines exclusion from token and evidence-loss comparisons. There are six technical-failure recordings, one per arm in each trial. Their artifacts and usage remain available as diagnostics and execution overhead. Ordinary unsuccessful and uncertain recordings remain eligible when their evidence is usable; selection is not conditioned on completion success.
+
+Three cohorts separate coverage from comparability:
+
+| Cohort | Inclusion | Size |
+|---|---|---:|
+| Available nontechnical | Each arm's finalized nontechnical recordings. | 39 per arm per trial; 234 recordings. |
+| Paired task/trial | Both arms must have a nontechnical recording for the same task and trial. | 38, 39 and 39 task pairs; 232 recordings. |
+| Matched panel | The same tasks must qualify in both arms in all three trials. | 38 tasks; 228 recordings. |
+
+The matched panel is the primary comparison. It excludes `task_27` and `task_33`. The available and paired task/trial views retain the remaining coverage explicitly. Within each cohort, evidence-loss denominators are audited criteria, and driver arms remain separate. [Appendix A](#appendix-a-formal-definitions-and-equations) gives the arithmetic.
+
+## 5. Dataset and Experimental Setup
+
+### 5.1 Task Corpus
+
+The catalog contains 40 public, read-only research and extraction tasks: 10 easy (`task_01`–`task_10`), 10 medium (`task_11`–`task_20`), 10 hard (`task_21`–`task_30`) and 10 complex (`task_31`–`task_40`). Difficulty describes required research scope rather than a different execution cap. The same 200-turn maximum applies to every task.
+
+Tasks span official documentation, science, reference material, product information, public services and multi-source comparisons. Their instructions, stopping conditions and six common constraints use one eight-field schema. Start pages and requested content can change on the public web; recording-time evidence remains authoritative for the saved evaluation. The [catalog guide](data/README.md) defines the schema and difficulty guidance.
+
+### 5.2 Dataset Contents and Reuse
+
+The [dataset branch](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture) holds the task catalog and recorded evidence; this repository supplies execution, evaluation and offline analysis code.
+
+| Dataset path | Released material | Purpose |
+|---|---|---|
+| `tasks.jsonl` and `rubrics/` | Forty task definitions and their frozen criteria/bindings. | Inspect task scope and fixed evaluation requirements. |
+| `recordings/runN/<arm>/<task>/` | Final actor attempts with decisions, states, manifests and final answers. | Trace model requests, actions and observations. |
+| `recordings/runN/ledger.jsonl` | Complete task/arm schedule and technical-attempt history. | Reconstruct the attempted denominator and final outcome. |
+| `trajectories/runN/<arm>/<task>/` | Paired flat screenshot and DOM verifier inputs and their source receipt. | Inspect the same recording through both formats. |
+| `evaluations/runN/<arm>/<task>/` | Common completion, native outputs, inventory and adjudicated audit. | Follow criteria, usage and citations to saved evidence. |
+| `results/` | Summary, comparisons, category assignments and provenance. | Recompute and inspect the published measurements. |
+
+Technical-attempt histories live under each collection's `attempts/` path and remain separate from final recordings. `web_surfer.log` is action history. Operational logs, credentials, private curation and solution notes are not dataset artifacts. [Recordings](docs/recordings.md) specifies the artifact contracts.
+
+### 5.3 Trajectory Generation
+
+Both actors use `gemini-3.8-flash` with MEDIUM thinking, omitted temperature, a 10,000-token output limit and an 8,000-character task memory limit. The saved screenshot is 1365 × 768 pixels at device pixel ratio 1. Screenshot coordinates are integers on a 0–1000 scale, converted once to CSS coordinates using the captured viewport. The DOM actor executes `agent-browser` references; reference clicks can scroll targets into view, whereas screenshot targeting uses raw CDP coordinates.
+
+The recorder runs against WootzApp Browser in `w8-core:domdiff-bench`. ChromiumRL provides structured capture, and CDP provides target, input and screenshot operations. Fresh-browser provenance records the actual container/image identity, browser settings and source controls. The launcher permits one fresh additional attempt for a technical failure, retains both attempts and uses the final outcome for the run. [Appendix B](#appendix-b-recording-and-verifier-implementation-details) summarizes the execution controls.
+
+### 5.4 Verifier Setup
+
+| Stage | Configured model | Delivery |
+|---|---|---|
+| Actor, both arms | `gemini-3.8-flash` | Direct GenerateContent |
+| Rubric generation and dependency check | `gemini-3.1-pro-preview` | Direct GenerateContent |
+| Native screenshot and DOM verifiers, all stages | `gemini-3.5-flash-lite` | Direct GenerateContent |
+| Optional native `pro` profile | `gemini-3.1-pro-preview` | Direct GenerateContent |
+| Common paired completion | `gemini-3.6-flash` | Direct GenerateContent |
+| Evidence inventory | `gemini-3.1-pro-preview` | Direct GenerateContent |
+| Evidence adjudication | `gemini-4-argon` | Direct GenerateContent |
+
+The reported evidence audits use the `primary` native profile. The optional `pro` profile writes isolated outputs and is not mixed into its totals. Rubrics are generated from the task instruction and start URL, dependency-checked and frozen before execution. Native scoring remains auxiliary: source-loss flags come from the within-recording audit, not a difference between native scores.
+
+### 5.5 Provenance and Quality Controls
+
+Input validation checks task/arm identity, action/state alignment, recording and artifact hashes, frozen rubric signatures and request isolation. Effective settings guards refuse incompatible controls during resume and aggregation. Credentials, deployment names, image tags, ports and file locations do not define the methodological comparison.
+
+All 240 final recordings have completed evaluation and adjudication. Exclusion from the primary analysis does not erase their receipts. Hashes identify the saved evidence, not the correctness of a model's interpretation. [Appendix C](#appendix-c-dataset-provenance-and-audit-label-reconstruction) describes reconstruction, and [Appendix E](#appendix-e-complete-tables-and-reproducibility-materials) links the results.
+
+<a id="evaluation-results"></a>
+
+## 6. Results
+
+### 6.1 Model Turns and Token Usage
+
+![Matched-panel resource use in the two actor arms.](docs/assets/evaluations/comparison_overview.svg)
+
+*Figure 2. Screenshot totals are indexed to 100. Token panels show actor plus matching verifier, actor plus both verifiers, then actor only; the final panel shows received actor responses. Labels retain measured totals. [PNG](docs/assets/evaluations/comparison_overview.png).*
+
+The matched panel contains 114 final recordings per arm: the same 38 tasks in each of three trials. Actor response usage is complete. Native provider totals are retained where their input/output billing split is incomplete; unknown components are not treated as zero.
+
+| Trial | Arm | Turns | Actor + matching native | Actor + both natives | Actor tokens |
+| --- | --- | ---: | ---: | ---: | ---: |
+| run1 | DOM | 867 | 15,279,673 | 26,704,249 | 3,770,412 |
+| run1 | Screenshot | 1,112 | 17,178,645 | 30,883,759 | 4,227,397 |
+| run2 | DOM | 854 | 14,576,938 | 25,549,965 | 3,555,058 |
+| run2 | Screenshot | 847 | 14,676,836 | 26,516,102 | 3,216,458 |
+| run3 | DOM | 695 | 13,206,621 | 23,088,486 | 3,115,355 |
+| run3 | Screenshot | 864 | 14,817,068 | 26,765,045 | 3,336,512 |
+| All trials | **DOM** | **2,416** | **43,063,232** | **75,342,700** | **10,440,825** |
+| All trials | **Screenshot** | **2,823** | **46,672,549** | **84,164,906** | **10,780,367** |
+
+*Table 1. Primary matched-panel totals. Tokens include received-response usage from the final actor recording and provider-reported totals from the specified native verifier streams. Validation calls remain counted. Completion, inventory, adjudication and rubric preparation are separate evaluation overhead.*
+
+Across the matched panel, DOM uses **14.42% fewer turns**, **7.73% fewer actor-plus-matching-verifier tokens**, **10.48% fewer actor-plus-both-verifiers tokens** and **3.15% fewer actor-only tokens**. Every reduction uses the screenshot total as denominator. The mean is 21.19 versus 24.76 turns per recording. DOM has more actor tokens per turn (4,321.53 versus 3,818.76), so fewer turns and smaller per-turn context are not interchangeable explanations.
+
+![Matching-verifier token usage and model turns across the three trials.](docs/assets/evaluations/trial_tokens_turns.svg)
+
+*Figure 3. Each trial contains the same 38 matched tasks in both arms. Token totals include the actor and its matching native verifier. [PNG](docs/assets/evaluations/trial_tokens_turns.png).*
+
+
+### 6.2 Evidence Loss Across Driving Arms
+
+Each trial contributes the same 302 frozen criteria per driving arm. Pooling three trials gives 906 criterion observations per driver. The two formats in each comparison are retained from the same execution; only the aggregate comparison between driver groups spans independently chosen trajectories.
+
+| Trial | Driving arm | Criteria | Screenshot loss | DOM loss |
+|---|---|---:|---:|---:|
+| run1 | DOM | 302 | 20 (6.62%) | 9 (2.98%) |
+| run1 | Screenshot | 302 | 3 (0.99%) | 9 (2.98%) |
+| run2 | DOM | 302 | 21 (6.95%) | 9 (2.98%) |
+| run2 | Screenshot | 302 | 1 (0.33%) | 11 (3.64%) |
+| run3 | DOM | 302 | 20 (6.62%) | 11 (3.64%) |
+| run3 | Screenshot | 302 | 0 (0.00%) | 10 (3.31%) |
+| All trials | **DOM** | **906** | **61 (6.73%)** | **29 (3.20%)** |
+| All trials | **Screenshot** | **906** | **4 (0.44%)** | **30 (3.31%)** |
+
+*Table 2. Directional source-loss counts and criterion-weighted rates on the primary matched panel. Both formats in a row come from the same recordings. Driver labels identify which actor selected those trajectories.*
+
+Across DOM-driven recordings, screenshots lose support for **61/906 criteria (6.73%)**, compared with **29/906 (3.20%)** for DOM. Across screenshot-driven recordings, screenshots lose support for **4/906 (0.44%)**, compared with **30/906 (3.31%)** for DOM. The lower-loss format therefore depends on the driving arm. Pooling both driver groups gives 65 screenshot losses (3.59%) and 59 DOM losses (3.26%) out of 1,812 criterion observations, but that pooled difference hides the reversal. It is not a basis for a universal modality ranking.
+
+The saved-label uncertainty calculation resamples tasks and trials within each
+driving arm, preserving paired formats and whole criteria:
+
+| Driving arm | Screenshot-loss 95% interval | DOM-loss 95% interval | Screenshot-minus-DOM gap 95% interval |
+|---|---:|---:|---:|
+| DOM | 3.25–11.03% | 0.43–7.47% | −2.24 to 9.11 percentage points |
+| Screenshot | 0.00–1.30% | 0.32–8.03% | −7.64 to 0.23 percentage points |
+
+Both gap intervals include zero. These intervals describe variation under task-and-trial resampling with the saved labels fixed; they do not validate the automated judgments. [Appendix D](#appendix-d-full-statistical-reanalysis) specifies the calculation.
+
+![Directional evidence-loss rates and saved-label uncertainty by driving arm.](docs/assets/evaluations/evidence_loss_intervals.svg)
+
+*Figure 4. Each driver has two within-recording format-loss rates. Whiskers show paired task-and-trial 95% intervals with audit labels fixed. The gap intervals in the table include zero; individual rate bars do not establish format dominance. [PNG](docs/assets/evaluations/evidence_loss_intervals.png).*
+
+### 6.3 Types of Losses
+
+The recorded annotations identify exact values, rules, explanations and coverage omissions among the loss findings. Category coverage is partial: **84 of 124** positive representation/criterion findings in the matched panel are unclassified. The counts below retain those unclassified findings rather than inferring a category from a site or task name.
+
+| Category | DOM-driven: screenshot | DOM-driven: DOM | Screenshot-driven: screenshot | Screenshot-driven: DOM |
+|---|---:|---:|---:|---:|
+| Exact text and values | 6 | 1 | 2 | 0 |
+| URLs | 0 | 0 | 0 | 0 |
+| Control states | 0 | 0 | 0 | 0 |
+| Table entries | 1 | 0 | 0 | 0 |
+| Label–value links | 0 | 0 | 0 | 0 |
+| Capture omissions | 0 | 1 | 0 | 1 |
+| Rules and conditions | 9 | 1 | 1 | 0 |
+| Explanations and limitations | 3 | 6 | 0 | 8 |
+| Unclassified | 42 | 20 | 1 | 21 |
+| Total | **61** | **29** | **4** | **30** |
+
+*Table 3. Primary evidence-category counts on the matched panel, separated by driving arm and lost format. An unclassified or disputed annotation does not alter its saved loss flag.*
+
+![Evidence-loss categories by driving arm and lost format.](docs/assets/evaluations/evidence_loss_categories.svg)
+
+*Figure 5. Category counts retain all 124 positive representation/criterion findings, including 84 unclassified findings. Category assignments do not alter accepted flags. [PNG](docs/assets/evaluations/evidence_loss_categories.png).*
+
+The [category table](results/evidence_categories.tsv) retains task, trial, driver, criterion, format and finding identity for each assignment. A criterion can lose different items in both formats; category totals describe representation-level criterion findings rather than independent browser faults.
+
+### 6.4 Available Coverage and Diagnostic Outcomes
+
+Available nontechnical totals include 39 recordings per arm in each trial. Paired task/trial counts are 38 in `run1` and 39 in each of `run2` and `run3`. The primary 38-task panel uses the same tasks throughout, rather than comparing arm totals built from different task sets. Exact results for all three views are in [summary.json](results/summary.json).
+
+Completion is diagnostic, not a ranked endpoint. The 240 scheduled final outcomes include 194 confirmed completions, 38 confirmed non-completions, two uncertain grades and six technical outcomes after technical status is separated from completion. An uncertain grade records insufficient observation support rather than a confirmed failure. Ordinary unsuccessful and uncertain recordings remain in the token/evidence cohorts; technical failures do not.
+
+The matched recordings contain 5,236 states: 2,413 DOM-driven and 2,823 screenshot-driven. Of these, 5,127 are audit-eligible; 109 navigation-flagged states are excluded from directional decisions. Neither format has a missing-file gap on this panel. One saved finding, `run1` DOM `task_36`, criterion 7, has a positive screenshot-loss flag whose explanation states that loss was not established. The accepted flag remains in the totals and the contradiction remains a review concern; a file hash cannot resolve it.
+
+![Audit-eligible and navigation-flagged captured states by trial and arm.](docs/assets/evaluations/capture_coverage.svg)
+
+*Figure 6. The matched panel contains 5,127 audit-eligible states and 109 navigation-flagged states. Both formats remain recorded; the flags affect directional-audit eligibility. [PNG](docs/assets/evaluations/capture_coverage.png).*
+
+## 7. Discussion
+
+### 7.1 Execution Work and Evidence Availability
+
+A compact observation can reduce repeated input while the actor still takes additional turns, overlooks a fact or supplies an unsupported answer. Turn counts, actor tokens and retained evidence consequently describe different properties. Actor-plus-matching-verifier usage adds the verification work associated with that arm's observation, while the opposite native verifier remains necessary for the paired audit.
+
+Fewer tokens do not establish greater task quality. Completion diagnostics provide context for interpreting efficiency, and token totals remain distinct from monetary cost when usage components are incomplete. Likewise, a source-loss flag does not show whether the missing fact changed the actor's final answer.
+
+![Per-recording matching-verifier tokens and actor turns by difficulty.](docs/assets/evaluations/difficulty_tokens_turns.svg)
+
+*Figure 7. Means use 30 easy, 30 medium, 27 hard and 27 complex recordings per arm on the matched panel. Difficulty describes task scope; the shared execution cap is unchanged. [PNG](docs/assets/evaluations/difficulty_tokens_turns.png).*
+
+Task-level ratios and turn distributions expose variation hidden by these means; the [figure index](results/README.md#figures) links both views.
+
+### 7.2 Driver Dependence and Metadata Parity
+
+The actors visit different states. Evidence-loss results therefore retain the driving arm even though each audit holds its own execution fixed. Comparing driver groups describes how the saved trajectories differ; it is not a controlled replay of identical actions under alternative observations.
+
+Both actors and all judges receive the observed URL as shared context. A navigation argument is intent, while the verified state-indexed timeline establishes observed page identity. The audit credits shared context equally to both formats. A required URL or label–value association inside the page can still be absent from one channel independently of that shared timeline.
+
+### 7.3 Implications for Benchmark and Verifier Design
+
+Evidence availability can be inspected separately from verifier interpretation. The paired records and citations support checking exact values, coverage boundaries, control states, notation and associations. Native scores and recorded verifier misses do not independently establish verifier accuracy without external correctness labels.
+
+Fresh profiles, explicit target identity and durable usage receipts also make execution comparisons inspectable. Matched task sets distinguish changes in work from differences in which tasks survived a technical exclusion. Excluded technical usage remains available for full operational accounting.
+
+### 7.4 Framework Development
+
+The recording and evaluation framework combines several controls that make its measurements more inspectable:
+
+| Area | Implementation | Contribution |
+|---|---|---|
+| Actor separation | Independent DOM/reference and screenshot/coordinate request paths with common task context and limits. | Makes the observation and targeting contract explicit. |
+| Paired capture | Raw capture before projection, per-phase timing, hashes and navigation/content/paint metadata. | Connects each source-loss claim to one recorded state and interval. |
+| Browser identity | Exact target binding through isolated-world identity and CDP metadata, with a tab/opener registry. | Prevents ambiguous page matching from silently selecting another target. |
+| Readiness and empty exports | Target/loader readiness plus two animation frames within the existing navigation deadline; honest empty DOM marker. | Preserves valid PDF/loading observations without inventing text. |
+| Recovery | Crash detection, read-only liveness recovery, bounded transport retries and one fresh technical attempt. | Separates delivery faults from actor decisions and keeps their usage inspectable. |
+| Evaluation controls | Shared frozen criteria, separate native profiles, within-recording auditing and effective-settings guards. | Keeps evidence pairing and methodological inputs verifiable. |
+| Accounting | Received-response turns, component coverage, native validation history and separate judge streams. | Distinguishes arm comparison tokens from full evaluation cost. |
+
+These controls support measurement and diagnosis. Their presence does not establish a causal improvement in actor accuracy or explain every difference between the two arms.
+
+## 8. Limitations
+
+**Corpus and models.** Forty selected public-web tasks and three trials provide limited evidence about other sites, transactional workflows, authenticated content or visually intensive tasks. Difficulty labels describe planned research scope. A single actor model and fixed native profile do not establish a general modality ranking. Public pages can change between independently executed trials. The release describes retained recordings and does not establish a preregistered sampling or analysis design.
+
+**Completion and efficiency.** Completion grades are automated diagnostics. Lower token use can accompany an incomplete answer, and exclusion of technical outcomes is an analysis policy rather than proof of equivalent environment difficulty. The available, paired task/trial and fully matched cohorts have different denominators. Their totals must not be mixed.
+
+**Audit validity.** Inventory and adjudication are model-generated, receive native judgments and can share anchoring errors. The release does not establish complete human review, blinded annotation, independent agreement or calibrated no-loss accuracy. A flag can conflict with its explanation; reviewed concerns remain explicit while saved decisions stay intact.
+
+**Capture.** Sequential acquisition can retain different temporal content. Viewport filtering, selected-node text, media resolution, frame/shadow-root coverage and compact projection affect information availability. Valid empty DOM exports supply no page text. These are characteristics of the recorded interfaces rather than evidence that every page format is equally observable.
+
+**Rates and costs.** Criteria can depend on the same missing fact. Loss rates measure affected rubric criteria, not independent technical events or absolute completeness. File size is not token cost. Provider totals can be known while input/output billing components are partly unknown; cost estimates must disclose that coverage.
+
+**Reproduction.** Offline analysis reconstructs saved judgments. Repeating provider judgments can produce different labels, and repeating live tasks adds page drift. Source pins and hashes identify artifact identity rather than unchanged websites or validated interpretation.
+
+## 9. Conclusion
+
+Independent DOM and screenshot actors make different execution choices, while paired capture allows evidence retention to be studied within each choice of trajectory. `w8-domdiff-bench` reports model turns, actor and matching-verifier token usage, and both directional losses with the driver identity retained.
+
+On the same 38 tasks across three trials, DOM uses 14.42% fewer turns and 7.73% fewer actor-plus-matching-verifier tokens. Evidence retention shows a different pattern: DOM has less recorded loss in DOM-driven trajectories, and screenshots have less in screenshot-driven trajectories. The released artifacts provide fixed inputs for inspecting these differences, checking coverage and testing alternative verifiers. They do not establish that one observation format is universally superior.
+
+## Data and Code Availability
+
+The [project repository](https://github.com/wootzapp/w8-domdiff-bench/tree/paired-capture) contains the recorder, evaluation workflow and analysis code. The [dataset branch](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture) contains the catalog, frozen rubrics, recordings, trajectories and judgments. [Results](results/README.md) links the machine-readable summary and source-linked category findings.
+
+| Documentation | Purpose |
+|---|---|
 | [Architecture](docs/architecture.md) | Components, execution flow and terminology. |
-| [Datacard](docs/datacard.md) | Observation policies, model settings, limits and permitted arm differences. |
-| [Task catalog](data/README.md) | Task schema, difficulty, constraints and catalog identity. |
-| [Runbook](docs/runbook.md) | Setup, browser build, offline checks, rubric approval, pilot, collection, judging and reporting commands. |
-| [Recordings](docs/recordings.md) | Ledgers, state artifacts, call receipts, provenance and export contracts. |
-| [Evaluation protocol](docs/evaluation-protocol.md) | Completion, native profiles, evidence-loss decisions, denominators and metrics. |
-| [Evidence categories](docs/evidence-categories.md) | Missing-evidence types, reviewed annotations and category counts. |
-| [Browser protocol](protocol/README.md) | ChromiumRL source and protocol pins, and binary build records. |
+| [Datacard](docs/datacard.md) | Shared settings, observation differences, models and scope. |
+| [Task catalog](data/README.md) | Task schema, difficulty and storage. |
+| [Runbook](docs/runbook.md) | Setup, browser build, recording, evaluation and reporting commands. |
+| [Recordings](docs/recordings.md) | Ledger, state, call and provenance contracts. |
+| [Evaluation protocol](docs/evaluation-protocol.md) | Judgment rules, metrics, usage and denominators. |
+| [Evidence categories](docs/evidence-categories.md) | Finding categories and annotation identity. |
+| [Browser protocol](protocol/README.md) | Source and browser-build controls. |
 
-## Setup
+## Responsible Use
 
-Use Linux or WSL 2, Python 3.10 or higher, Git and Docker Engine with Compose.
-Run commands from the repository root:
+The tasks concern public, read-only browsing. Browser states can contain identifying information or third-party content; redistribution should minimize sensitive material and respect source permissions. Audit labels are automated evidence findings, not validated rewards, expert annotations or application-state correctness oracles.
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -e ".[test]"
-[ -f .env ] || cp .env.example .env
+## 10. References
+
+He, Hongliang, Wenlin Yao, Kaixin Ma, Wenhao Yu, Yong Dai, Hongming Zhang, Zhenzhong Lan, and Dong Yu. 2024. [WebVoyager: Building an End-to-End Web Agent with Large Multimodal Models.](https://doi.org/10.18653/v1/2024.acl-long.371) In *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)*, 6864–90.
+
+Koh, Jing Yu, Robert Lo, Lawrence Jang, Vikram Duvvur, Ming Lim, Po-Yu Huang, Graham Neubig, Shuyan Zhou, Russ Salakhutdinov, and Daniel Fried. 2024. [VisualWebArena: Evaluating Multimodal Agents on Realistic Visual Web Tasks.](https://doi.org/10.18653/v1/2024.acl-long.50) In *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)*, 881–905.
+
+Le Sellier de Chezelles, Thibault, Maxime Gasse, Alexandre Lacoste, Massimo Caccia, Alexandre Drouin, Léo Boisvert, Megh Thakkar, et al. 2025. [The BrowserGym Ecosystem for Web Agent Research.](https://openreview.net/forum?id=5298fKGmv3) *Transactions on Machine Learning Research*.
+
+<a id="ref-rosset-2026"></a>
+
+Rosset, Corby, Pratyusha Sharma, Andrew Zhao, Miguel Gonzalez-Fernandez, and Ahmed Awadallah. 2026. [The Art of Building Verifiers for Computer Use Agents.](https://doi.org/10.48550/arXiv.2604.06240) arXiv preprint arXiv:2604.06240.
+
+WootzApp. [w8-domdiff-bench Benchmark Data and Criterion-Level Audit Records.](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture) Hugging Face dataset.
+
+Xue, Tianci, Weijian Qi, Tianneng Shi, Chan Hee Song, Boyu Gou, Dawn Song, Huan Sun, and Yu Su. 2025. [An Illusion of Progress? Assessing the Current State of Web Agents.](https://openreview.net/forum?id=6jZi4HSs6o) In *Second Conference on Language Modeling*.
+
+Zhou, Shuyan, Frank F. Xu, Hao Zhu, Xuhui Zhou, Robert Lo, Abishek Sridhar, Xianyi Cheng, et al. 2024. [WebArena: A Realistic Web Environment for Building Autonomous Agents.](https://proceedings.iclr.cc/paper_files/paper/2024/hash/4410c0711e9154a7a2d26f9b3816d1ef-Abstract-Conference.html) In *The Twelfth International Conference on Learning Representations*.
+
+## Appendix A. Formal Definitions and Equations
+
+For task `t`, trial `r`, driving arm `a` and frozen criterion `c`, let `I_c` contain its required evidence items. For saved format `m` in `{S,D}`, `A(t,r,a,c,i,m)` is one when item `i` is available at the criterion's required specificity, including the shared task inputs, executed history and verified URL timeline. Directional loss is:
+
+```math
+\ell_{t,r,a,c,S}=\mathbf{1}\{\exists i\in I_c:A(t,r,a,c,i,S)=0\land A(t,r,a,c,i,D)=1\},
+\qquad
+\ell_{t,r,a,c,D}=\mathbf{1}\{\exists i\in I_c:A(t,r,a,c,i,D)=0\land A(t,r,a,c,i,S)=1\}.
 ```
 
-Set credentials and models in `.env`, using `.env.example` as a reference,
-then follow the
-[runbook](docs/runbook.md#environment-configuration) for isolated browser names
-and ports. The browser image is `w8-core:domdiff-bench`; its build uses the local
-Chromium and overlay checkouts bound by
-[protocol/browser-build.json](protocol/browser-build.json).
+For eligible criterion set `C_a`, the recorded loss rate is `sum(loss flags) / |C_a|`. Its denominator is reported for every driver and cohort. The paired format gap is `100 × (rate_S − rate_D)` percentage points. Relative DOM loss reduction is `(count_S − count_D) / count_S` only when counts use the same criterion denominator and `count_S > 0`; a negative value means more DOM loss.
 
-The [pilot](docs/runbook.md#record-the-pilot) uses `task_01`, `task_12`, `task_29`
-and `task_35`, both arms, one trial each.
-Model requests use Google's GenerateContent API. Actor calls and rubric preparation
-use direct requests, as do completion, both native verifiers and the evidence audit.
-Evaluation uses `--stage evaluate` for completion, native verification and
-inventory, then `--stage adjudicate` for final audit decisions from saved
-inventories. The [judging instructions](docs/runbook.md#controls-and-outputs) cover profiles,
-evaluation stages, resume and result bindings.
+For actor response `j`, input `p_j` and output `q_j` give total `p_j + q_j`. Reasoning is included in `q_j`, and cached input is included in `p_j`. Tokens per turn are `sum(p_j)/known_input_calls` and `sum(q_j)/known_output_calls`, with coverage and unknown calls retained. Judge calls never enter the actor-turn denominator.
 
-## Outputs
+For comparable arm totals `D` and `S`, DOM reduction is `100 × (S − D)/S`. This uses the screenshot total as the reference; the percentage by which screenshots exceed DOM instead uses `D` as denominator and is a different number.
 
-| Location | Contents |
-| --- | --- |
-| `recordings/runN/ledger.jsonl` | Scheduled tasks and both arms for one trial, technical attempts and execution/evaluation outcomes. |
-| `recordings/runN/<arm>/<task>/` | Decisions, paired states and the final actor attempt. |
-| `recordings/runN/attempts/<arm>/<task>/attempt_01/` | An earlier technical attempt, when present. |
-| `trajectories/runN/<arm>/<task>/` | Paired, flat screenshot and DOM verifier inputs with their source receipt. |
-| `evaluations/runN/<arm>/<task>/` | Shared completion and profile-specific verifier and audit results. |
-| `logs/runN/` | Local recording, judge and browser diagnostics; excluded from dataset uploads. |
-| `reports/runN/` | Offline aggregation, paired comparisons, metrics, costs and coverage. |
+## Appendix B. Recording and Verifier Implementation Details
 
-The [recording guide](docs/recordings.md) defines exact paths, including technical
-attempts. The [evaluation protocol](docs/evaluation-protocol.md) defines what the
-reports calculate. Results require completed recordings and grading; task success
-is not inferred from an actor's terminal response alone.
+### B.1 Execution and Recorded State
 
-## Tests
+After an action, the recorder settles, synchronizes the exact target and waits for that target/loader to reach DOMContentLoaded or interactive/complete, followed by two animation frames. The wait reuses the 90-second CDP navigation deadline. Expiry captures the current state without failing the run, and same-document changes do not trigger another navigation wait.
 
-```sh
-.venv/bin/python -m pytest -q tests
+Each state saves `dom.json`, viewport-scoped `dom_full.txt`, `dom_model.json`, `dom_model.txt`, `screenshot.png` and `capture.json`. The DOM arm additionally saves `agent_browser_actions.txt`. A source state's `action.json` describes the executed action from that state. `task.json`, `manifest.json`, `final.json`, `decisions.jsonl`, `trajectory.jsonl`, `web_surfer.log` and per-turn request/response receipts connect these files to the execution.
+
+The common limits are 200 received actor turns, 10,000 output tokens, 8,000 memory characters and 1,200 action-thought characters. Raw structured capture requests at most 7,000 nodes and 200,000 text characters; projection and context policies are described in the [datacard](docs/datacard.md#recording-contract). The DOM projection's clipping and text limits can affect content without limiting screenshot painting in the same way.
+
+### B.2 Scoring and Audit Settings
+
+Native rubric controls specify five evidence items per criterion, screenshot keypoint threshold three, minimum relevance threshold zero and one voting instance. Native inputs retain a 115,000-token guard and modality-specific packing. All stages in the reported native profile use `gemini-3.5-flash-lite`; both native verifiers run on every recording regardless of actor modality.
+
+Common paired completion receives screenshots plus DOM-model text, action records, final answer and status from that recording. Its criterion verdicts can be success, failure, uncertain or ungraded; they remain diagnostic. Native process scores, outcome judgments and frozen full-score checks are auxiliary and do not define source loss.
+
+Inventory and adjudication retain three validation attempts per operation, with actual attempts and usage saved. Each native operation permits two validation attempts; grouped-analysis exhaustion can enter individual criterion/state fallback operations with their own budgets. Actor transport retries allow two further attempts only for the configured transient errors. These are not repeated model turns unless a response arrives. Model-ID and completion-status acceptance rules, native diagnostics and retry accounting are in the [evaluation protocol](docs/evaluation-protocol.md).
+
+### B.3 Representation Sizes
+
+The matched panel has these measured state-file sizes. Files, rather than tasks, have equal weight. One KiB equals 1,024 bytes.
+
+| Driving arm | Artifact | Files | Mean KiB | Actor page input |
+|---|---|---:|---:|---|
+| DOM | `dom_model.txt` | 2,413 | 4.18 | Yes |
+| DOM | `agent_browser_actions.txt` | 2,413 | 0.98 | Yes |
+| DOM | `screenshot.png` | 2,413 | 273.39 | Passive |
+| Screenshot | `screenshot.png` | 2,823 | 196.15 | Yes |
+| Screenshot | `dom_model.txt` | 2,823 | 4.69 | Passive |
+
+ Serialized bytes measure storage, not model input tokens. Images and DOM text have different provider tokenization, and task memory, schemas, instructions and action history also consume actor context. Passive capture itself makes no actor model call.
+
+<a id="7-run-the-benchmark"></a>
+
+### B.4 Running Prepared-Pair Evaluation
+
+Setup requires Linux or WSL 2, Python 3.10 or higher, Git and network access. Recording additionally uses Docker Engine with Compose and Buildx, `rsync`, a Chromium build and its local source overlay. The image is `w8-core:domdiff-bench`, with `SYS_NICE` configured for its browser service. Model requests use `GEMINI_API_KEY` through direct GenerateContent calls.
+
+The [runbook](docs/runbook.md) specifies environment configuration, isolated container names/ports, browser payload preparation, image verification, frozen-rubric preparation, recording, judging and export. The pilot uses `task_01`, `task_12`, `task_29` and `task_35`, one per difficulty. The normal launcher supports any positive trial count `k`, paired alternating order and ledger resume. This release reports three trials.
+
+Evaluation uses `--stage evaluate` for common completion, both native verifiers and evidence inventory, and `--stage adjudicate` for final audit decisions from saved inventory. Final adjudication requires scheduled actors and technical continuations to finish. Offline reproduction of saved measurements is separate and makes no generation calls.
+
+## Appendix C. Dataset Provenance and Audit-Label Reconstruction
+
+The task catalog's SHA-256 is `2d46b590a49921984cf48504775f37a78bb60ecfc5ed5119e0e6f8c3a36d7d38`. Each recording binds its task and catalog, browser source, actor settings and observation artifacts. Each evaluation binds the recording, frozen rubric, judge profile, prompt/schema identities and result hashes. Published provenance identifies the selected artifacts independently of website changes.
+
+Extraction reads the final adjudicated screenshot and DOM flags, checks duplicated criterion flags and preserves their driver identity. Native verifier misses remain separate. Source-loss categories join on run, arm, profile, task, criterion, format and the finding hash. States missing either format or navigating during acquisition remain outside audit directional decisions; the same state indices apply to both sides.
+
+All 240 final audits remain available, including six technical-outcome diagnostics. Primary measurements use the matched 38-task panel, while available and paired task/trial summaries retain their explicit coverage. Missing results are never imputed as zero loss. These checks reproduce recorded decisions; they do not replace source interpretation with a hash comparison.
+
+## Appendix D. Full Statistical Reanalysis
+
+### D.1 Paired Counts and Usage
+
+All arithmetic uses unrounded provider totals and saved criterion flags. Evidence rates are criterion-weighted within a driver and cohort. Aggregate counts sum recorded decisions rather than treating multiple criteria affected by one omission as independent capture events. Token reductions compare the same task/trial pairs in their stated cohort.
+
+The paired hierarchical calculation uses 20,000 resamples with seed 0. Each draw samples tasks and then trials within each sampled task, retaining all criteria and both formats together. Inclusive percentile bounds give the 95% intervals. The analysis holds saved audit labels fixed and does not model annotation error.
+
+In the screenshot-driven group, 3,639 resamples contain zero screenshot losses, making relative reduction undefined. Those draws remain in the rate and rate-difference calculations and are excluded only from relative-reduction bounds. The machine-readable summary records this coverage. Both driving arms' rate-difference intervals include zero, so the point estimates do not establish population-level format dominance.
+
+### D.2 Cohort Restrictions
+
+The complete schedule contains 40 tasks × two arms × three trials. Available nontechnical analysis removes each final technical-failure recording independently. Paired task/trial analysis requires both arms of a task/trial to qualify. The primary panel intersects these tasks across every trial and both arms, leaving 38 tasks. `task_33` has technical outcomes in both arms in each trial; `task_27` has a technical DOM outcome in `run1`. These restrictions do not use completion grades or audit loss values.
+
+### D.3 Offline Reproduction
+
+From the repository root with the published recordings and evaluations in their relative locations:
+
+```bash
+./scripts/run-comparison \
+  --ledger recordings/run1/ledger.jsonl recordings/run2/ledger.jsonl recordings/run3/ledger.jsonl \
+  --output .runtime/analysis
 ```
 
-The suite uses offline fixtures. Browser checks require an explicitly selected
-idle browser; their commands are in the
-[runbook](docs/runbook.md#tests).
+The command validates recorded controls, reads the saved results and writes offline summaries. Its output path must be available; report collisions use the command's sequence naming. Compare the cohort counts, actor usage, matching-native usage, evidence denominators and category counts with [results/summary.json](results/summary.json). No actor or judge generation is needed to reproduce saved-label arithmetic.
+
+### D.4 Source Verification
+
+The recording manifest and capture receipts identify state artifacts and actual browser provenance. The ledger selects final attempts; evaluation receipts bind their completion, native and audit artifacts. The category TSV identifies each annotation's corresponding adjudicated finding. File-byte hashes and canonical JSON hashes are distinct: rubric, trajectory and finding identities use the relevant parsed object, while artifact hashes identify stored file bytes.
+
+Verification covers input identity, frozen-rubric alignment, retained usage and counting rules. It does not independently establish the accuracy of image interpretation, page facts or model-generated judgments.
+
+## Appendix E. Complete Tables and Reproducibility Materials
+
+### E.1 Analysis Program
+
+The [ledger aggregator](w8bench/verifier/run_full_comparison.py) validates scheduled recordings and effective controls. [Per-recording metrics](w8bench/verifier/run_metrics.py) accounts for actor and judge usage, and [paired metrics](w8bench/verifier/paired_metrics.py) computes arm/category summaries and matched comparisons. [Recorded audit aggregation](w8bench/verifier/aggregate_runs.py) supplies within-driver saved-label analysis.
+
+### E.2 Criterion Records
+
+Saved audits under `evaluations/runN/<arm>/<task>/primary/evidence_audit.json` retain every frozen criterion, including no-loss decisions, source explanations and citations. `criterion_index` is zero-based. The [category table](results/evidence_categories.tsv) contains representation-level positive findings and annotation identities. A source-loss flag and a verifier-miss flag describe different events.
+
+### E.3 Task Summaries
+
+[summary.json](results/summary.json) contains the exact aggregate metrics, stated cohorts, exclusions and coverage. Per-task and paired records are linked by the [results index](results/README.md). Their identities preserve task, trial, driver, recording fingerprint and frozen rubric.
+
+### E.4 Reference Results
+
+The [results index](results/README.md), [comparison](results/comparison.md) and [evaluation notes](results/EVALUATIONS.md) describe the saved measurements and interpretation. The published dataset contains the underlying raw, prepared and evaluated evidence. Rates are stored as fractions and rendered as percentages; calculations use unrounded counts.
+
+### E.5 Source Manifest
+
+The [browser build record](protocol/browser-build.json) pins the Chromium source, overlay and browser payload. The [package integrity manifests](manifests/) identify native-verifier implementation resources. Recording hashes, source receipts and evaluation fingerprints identify the inputs actually used for each reported result. The source manifest identifies the base repository revision and analysis-file hashes; the dataset revision identifies the published artifacts. These controls distinguish the measured inputs from the code used to calculate their summaries.

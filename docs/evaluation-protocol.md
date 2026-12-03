@@ -94,10 +94,11 @@ directory. A planning-only preview is not an execution ledger and must not be
 renamed as one; with the approved rubric files present, scheduling creates or
 validates the executable ledger.
 
-Success, turns and tokens use the final attempt. Prior technical-attempt costs
-remain separate. A final technical outcome is reported separately from actor
-failure and definitive completion failure. Collection reporting exposes its
-primary completion as ungraded and retains any saved grade as
+The final attempt supplies the actor recording. Final technical outcomes are
+excluded from turn, token and evidence-loss comparisons. Prior technical-attempt
+costs and every scheduled outcome remain in full-ledger accounting. A final
+technical outcome is separate from actor failure and definitive completion
+failure. Collection reporting exposes its primary completion as ungraded and retains any saved grade as
 `technical_completion_diagnostic`. `confirmed_success_rate_agent_eligible`
 excludes final technical outcomes while schedule-wide bounds preserve their
 uncertainty. Failed actor transport attempts are counted separately from model
@@ -182,8 +183,8 @@ retry the ungraded stage under the same effective settings.
 The optional `actor_native` policy uses the actor's observation type: DOM-model
 text plus interactive references, or screenshots. It writes
 `completion_actor_native.json` and leaves the primary grade intact. It does not
-replay the actor's complete prompt or memory. Primary success comparisons continue
-to use `completion.json`; evidence policies and grading controls cannot be mixed.
+replay the actor's complete prompt or memory. Completion diagnostics use
+`completion.json`; evidence policies and grading controls cannot be mixed.
 
 ## Evaluation stages
 
@@ -211,14 +212,16 @@ status lines and state citations.
 
 ## Measurements
 
-Primary completion, native rubric/process scores, native outcome judgments and
-evidence loss are separate results. They must not be substituted for one
-another.
+Comparison measures actor turns, token usage and within-run evidence loss.
+Paired completion, native rubric/process scores, native outcome judgments and
+pass@k are separate diagnostics; they do not rank the arms or select records
+for the comparison cohort.
 
 [Evidence categories](evidence-categories.md) annotate each accepted source gap
 from its decisive evidence and citations. The vocabulary is open; annotations
 are bound to the recording, profile, criterion, representation and finding hash.
-Comparison reports category counts separately by driving arm and lost format.
+Comparison reports category counts separately by driving arm and lost format
+for each comparison cohort.
 Unannotated findings remain `Unclassified` and keep their loss flags and
 denominators. Category review does not change audit judgments or make model calls.
 
@@ -290,18 +293,22 @@ separately.
 | Model turns | Received actor responses, including rejected proposals, malformed/incomplete responses and termination. Failed transport attempts do not count as model turns. | `decisions.jsonl`, manifest/final `model_turns`. |
 | Action attempts | Accepted executable actions delivered to the browser, including execution errors. Rejections and termination execute no browser action. | Manifest `steps`, state `action.json`, trajectory. |
 | Captured states | Committed active observations. Normally N actions produce N+1 states; capture errors can leave an incomplete transition. | Manifest `states`, `trajectory_export`. |
-| Completion | Independent rubric verdict, separate from actor claims and technical status. | `completion.json`. |
+| Completion diagnostic | Independent rubric verdict, separate from actor claims and technical status; not a comparative ranking metric. | `completion.json`. |
 | Transport attempts | Each actor generation HTTP attempt, its duration, status and reported usage, separately from received responses. Input-preflight attempts are recorded separately and are not model turns. | Per-turn `metadata.json`; raw failed response and parser receipts. |
-| Technical attempt cost | Earlier technical attempts retained separately from final-attempt success/turn/token metrics. | Ledger `attempts`, `technical_attempts`, `cost_streams["technical_attempts:actor"]`. |
-| Actor usage | Returned input/output totals, plus cached-input and reasoning subsets. | Provider response and decision `usage`. |
-| Arm comparison usage | Actor plus the native verifier matching the actor arm, with exact values or labelled known-usage lower bounds. | Per-run `arm_token_usage`, arm/category summaries. |
-| Tokens per model turn | Input and output separately over received actor responses. Each component uses its own known-response denominator when usage is missing; its exact mean is unavailable until coverage is complete. Failed transports are separate. | Per-run `tokens_per_turn`, arm/category distributions. |
+| Technical attempt cost | All technical-attempt costs retained separately from nontechnical comparison metrics. | Ledger `attempts`, `technical_attempts`, `cost_streams["technical_attempts:actor"]`. |
+| Tokens | Actor plus its matching native verifier, retaining component coverage. | Per-run `arm_token_usage`; cohort `comparison_token_totals.actor_plus_matching_verifier`. |
+| Actor plus both verifiers | Actor usage plus both native verifier streams from that recording. | Cohort `comparison_token_totals.actor_plus_both_verifiers`. |
+| Actor-only usage | Returned input/output totals, plus cached-input and reasoning subsets. | Provider response and decision `usage`; cohort `comparison_token_totals.actor_only`. |
+| Actor tokens per model turn | Input and output separately over received actor responses. Each component uses its own known-response denominator when usage is missing; its exact mean is unavailable until coverage is complete. Failed transports are separate. | Per-run `tokens_per_turn`, arm/category distributions. |
 | Judge usage | Paired/actor-native completion, each verifier and audit inventory/adjudication, separate from actor usage. Rubric preparation is a separate once-per-task stream, not charged again as trial work. | Completion/evaluation receipts and named usage streams. |
 | Timing | Decision-call latency, action delivery duration and recorder capture durations. | Decision `latency_seconds`, action `duration_seconds`, state `capture`. |
 
 ### Token accounting
 
-`arm_token_usage` uses policy `actor-plus-matching-verifier/v1`:
+Arm-comparison columns labelled **Tokens** mean actor plus the matching native
+verifier. The presentation order is actor plus matching verifier, actor plus
+both verifiers, then actor only. `arm_token_usage` uses policy
+`actor-plus-matching-verifier/v1`:
 
 | Actor arm | Included in arm token comparison |
 |---|---|
@@ -313,7 +320,11 @@ The opposite-format verifier, completion grades, inventory, adjudication and
 rubric preparation remain visible as evaluation overhead. All cost streams remain
 visible for full-experiment accounting. They are excluded only from the arm token comparison. Actor-only
 `token_usage` and `tokens_per_turn` remain separate; judge calls do not enter the
-actor-turn denominator.
+actor-turn denominator. `comparison_token_totals` reports
+`actor_plus_matching_verifier`, `actor_plus_both_verifiers` and `actor_only`. Within each
+scope, `input_tokens`, `output_tokens` and `total_tokens` each contain
+`reported_tokens` and `coverage`.
+The scopes use the same cohort members; judge calls never become actor turns.
 
 Exact usage components stay null when required usage is missing or pending.
 `known_usage_lower_bound`, `coverage` and `matching_verifier_status` disclose what
@@ -360,11 +371,40 @@ Technical outcomes, actor-reported status and completion grades are separate.
 `completed` means normal actor-loop termination, not verified task success.
 Startup errors, API/recorder errors, interruptions and turn limits remain
 scheduled runs. Technical status alone is not substituted for a completion
-grade.
+grade. `metric_policy` declares `matched_tasks` as the primary comparison cohort.
+
+| `comparison_cohorts` entry | Included records | Purpose |
+| --- | --- | --- |
+| `matched_tasks` | The same tasks have finalized, nontechnical recordings in both arms for every selected trial. | Primary turn, token and evidence-loss comparison. |
+| `paired_nontechnical` | Both arms of each retained task/trial are finalized and nontechnical. | Paired task/trial comparison, with membership reported by trial. |
+| `available_nontechnical` | Each arm's finalized nontechnical recordings, independently. | Available-record coverage; task membership can differ between arms. |
+
+Each cohort records task/trial/recording-hash identities and arm, trial and
+difficulty summaries. Technical recordings and their audits remain intact;
+they do not enter these comparison metrics. Completion verdicts do not filter
+any cohort. The schedule-wide `modes`, `per_task`, pass@k and cost streams retain
+all attempts as accounting and diagnostic views, separate from
+`comparison_cohorts.<cohort>.modes`.
+
+Compare actor totals using `100 × (screenshot − DOM) / screenshot`; a negative
+value means the DOM total is higher. State the cohort and denominator beside
+each percentage. Within-run format-loss reduction uses the screenshot loss
+rate as denominator and is undefined when that rate is zero. Keep both loss
+directions for each driving arm visible, since the visited pages can differ.
+
+When every matched task has a final audit in every selected trial,
+`evidence_confidence_intervals` reports 95% percentile bootstrap intervals per
+driving arm. The calculation draws tasks and then trials within tasks, keeping
+both formats and all criterion counts together (20,000 resamples, seed 0).
+Intervals describe sampling uncertainty with audit labels held fixed; they do
+not measure judgment error. Relative-reduction resamples with zero screenshot
+loss are undefined and counted separately.
+
+Measured collection tables are in the [results](../results/README.md).
 
 Completion labels are success, failure, uncertain and ungraded. Uncertain and
-ungraded are not confirmed failures. Report grading coverage together with
-`confirmed_success_rate_all_attempts` and `success_rate_definitively_graded`.
+ungraded are not confirmed failures. Diagnostic reporting retains grading
+coverage with `confirmed_success_rate_all_attempts` and `success_rate_definitively_graded`.
 The all-attempt confirmed-success fraction is a lower bound when grades remain
 unknown. Both `definitively_graded_runs` and `definitively_graded_tasks` count
 definitively graded scheduled runs.
@@ -374,7 +414,8 @@ ledger; `scheduled_attempts` counts scheduled run rows, while each row’s
 technical attempt history is retained separately. `paired_attempts` counts
 task/trial pairs with both finalized recordings; `paired_tasks` counts tasks
 with at least one such pair. `unmatched_arms` lists missing or unfinalized
-recordings. Paired-only counts do not replace the full scheduled denominator.
+recordings. These schedule-wide counts stay separate from the explicitly declared
+comparison-cohort denominators.
 
 Interrupted or partial recordings retain known decision usage as lower bounds.
 `cost_coverage`, `tokens_complete`, `turns_complete` and `turns_missing_usage`
@@ -402,7 +443,9 @@ run solely because a task counter is zero.
 
 ## Repeated-trial results
 
-For n scheduled trials, c confirmed successes and an evaluated k with
+Pass@k is a completion diagnostic; it does not rank the arms. It uses
+the full scheduled task set, including unknown technical outcomes. For n
+scheduled trials, c confirmed successes and an evaluated k with
 `1 <= k <= n`, the estimator is:
 
 ```text
@@ -416,11 +459,12 @@ tasks, with task-specific criterion results retained separately. Unsupported k
 values are rejected. All-trials-success reliability measures a different event
 from at least one success among k attempts.
 
-All-attempt costs include failed trials. Success-conditioned means can use
-different task sets in each arm. Paired successful deltas use the same task/trial
+All-attempt costs include failed trials. Diagnostic success-conditioned means
+can use different task sets in each arm. Paired successful deltas use the same task/trial
 with both primary grades successful; positive screenshot-minus-DOM deltas mean
-more screenshot cost or turns. These summaries do not calculate confidence
-intervals or verify completion through an application-state oracle.
+more screenshot cost or turns. These completion diagnostics do not calculate
+confidence intervals or verify completion through an application-state oracle.
+Evidence-loss intervals follow the [cohort policy](#denominators-and-coverage).
 
 ## Verification checks
 

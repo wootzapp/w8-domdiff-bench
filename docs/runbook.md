@@ -336,7 +336,8 @@ Received responses count as turns; preflight/failed transport attempts do not.
 [Recovery rules](datacard.md#browser-recovery) allow transient request retries and
 one fresh technical rerun, without replaying actions. Website blocks, actor failures,
 turn caps and provider auth/quota/billing do not trigger that rerun. Final-attempt
-success/turns/tokens and earlier technical-attempt costs are reported separately.
+recordings supply the actor receipts. Final technical outcomes stay outside
+turn, token and evidence-loss comparisons; all attempt costs remain accounted for.
 
 ### Check model compatibility
 
@@ -621,32 +622,39 @@ Aggregate the numbered runs together:
   --output reports/comparison
 ```
 
-Supported pass@k values follow the actual trial count; `--pass-k` restricts them.
-All-trial reliability is separate. Every attempt/unmatched arm remains visible;
-unknown/ungraded outcomes are distinct from failures. Fresh launcher provenance
-is required unless an explicit `--allow-nonfresh` comparison is requested.
+The primary `matched_tasks` cohort contains the same tasks across both arms and
+every selected trial, excluding final technical outcomes. Supplementary
+`paired_nontechnical` and `available_nontechnical` cohorts expose their own
+membership. Completion and pass@k are diagnostics; supported k values follow the
+actual trial count, and `--pass-k` restricts them. Every attempt/unmatched arm
+remains visible; unknown/ungraded outcomes are distinct from failures. Fresh
+launcher provenance is required unless an explicit `--allow-nonfresh` comparison is requested.
 
-Comparison exports accepted source gaps in `evidence_categories.tsv`, including
-their driving arm, profile and finding hash. Follow the
-[category guide](evidence-categories.md#annotating-findings) to annotate each
+Comparison exports primary-cohort source gaps in `evidence_categories.tsv`,
+including their driving arm, profile and finding hash.
+`available_evidence_categories.tsv` retains findings from all available audits.
+Follow the [category guide](evidence-categories.md#annotating-findings) to annotate each
 task's findings beside its audit, then repeat comparison for category counts.
 Unannotated findings remain `Unclassified`; audit decisions stay intact.
 
 | Output | Location |
 | --- | --- |
 | Schedule, attempts, outcomes and recording paths | `recordings/<run>/ledger.jsonl`; diagnostic logs stay in local `logs/<run>/` |
+| Tokens | Cohort `comparison_token_totals.actor_plus_matching_verifier`, with component coverage; per-run `arm_token_usage` |
+| Actor plus both verifiers | Cohort `comparison_token_totals.actor_plus_both_verifiers`, with component coverage |
+| Actor-only usage | Cohort `comparison_token_totals.actor_only`; actor `tokens_per_turn` remains separate |
 | Actor turns, input/output tokens, cache/reasoning subsets and limit hits | Recording `decisions.jsonl`, `turns/turn_*/request.json`, `response.json`, `metadata.json` |
-| Arm comparison tokens: actor plus matching native verifier | Per-run `arm_token_usage` and arm/category summaries; actor-only `token_usage` and `tokens_per_turn` remain separate |
 | Transport failures, durations, parser stage and usage coverage | Per-turn `metadata.json` and raw responses |
 | Paired artifacts, timing, hashes and capture gaps | `manifest.json`, `steps/step_*/capture.json`; see [recording files](recordings.md#run-level-artifacts) |
 | Completion, native scores, validity, both audit directions and coverage | `evaluations/<run>/<arm>/<task>/completion.json` and profile-bound `evaluation.json`, native results and `evidence_audit.json` |
 | Rubric preparation/approval | `internal/rubrics/drafts/task_XX.metrics.json`, `generation.json`, `review.json`, `freeze.json`; `data/rubrics/task_XX.json` |
-| Pair/task results, pass@k, arm/difficulty metrics and costs | `reports/<run>/pairs.json`, `per_task.json`, `summary.json`, `report.md` |
-| Evidence-loss category counts and per-finding annotations | Report `summary.json`, `report.md`, `evidence_categories.tsv`; task annotations in `evaluations/<run>/<arm>/<task>/<profile>/evidence_categories.tsv` |
+| Comparison cohorts, arm/difficulty metrics, completion/pass@k diagnostics and costs | `reports/<run>/pairs.json`, `per_task.json`, `summary.json`, `report.md` |
+| Evidence-loss category counts and per-finding annotations | Report `summary.json`, `report.md`, `evidence_categories.tsv`, `available_evidence_categories.tsv`; task annotations in `evaluations/<run>/<arm>/<task>/<profile>/evidence_categories.tsv` |
 
-Separate actor/judge and technical-attempt costs, plus all-attempt/successful-pair
-costs. Unknown usage is not zero; cache/reasoning are subsets and per-turn means
-use known-call denominators. Report both losses per run (four per task/trial) with
+Keep full-ledger actor/judge and technical-attempt costs separate from
+nontechnical comparison metrics. Completion-conditioned costs remain diagnostic.
+Unknown usage is not zero; cache/reasoning are subsets and per-turn means use
+known-call denominators. Report both losses per run (four per task/trial) with
 coverage. Preserve receipts; see [metrics](evaluation-protocol.md#measurements),
 [pass@k](evaluation-protocol.md#repeated-trial-results) and [pricing](../w8bench/verifier/run_metrics.py).
 Arm token comparison includes DOM actors plus DOM verification, or screenshot
@@ -654,7 +662,9 @@ actors plus screenshot verification. Both native formats still run for the
 same-run audit. The opposite verifier and all other evaluation streams remain
 visible as overhead, with all cost streams retained for full-experiment accounting; see the
 [token accounting contract](evaluation-protocol.md#token-accounting).
-USD figures are estimates, not invoices.
+USD figures are estimates, not invoices. Local `reports/` contains full analysis
+outputs and accounting receipts; [results](../results/README.md) contains the
+publication tables under the [comparison policy](evaluation-protocol.md#denominators-and-coverage).
 
 Publish finalized runs using the [data storage commands](../data/README.md#storage).
 

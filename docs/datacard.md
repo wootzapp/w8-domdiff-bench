@@ -1,9 +1,10 @@
 # Datacard
 
-`w8-domdiff-bench` records paired browser evidence and compares task completion,
-model turns, token usage and evidence loss. Each task has independent DOM and
-screenshot arms, with an explicitly chosen positive trial count per arm. Task
-contracts and completion rubrics are fixed before execution.
+`w8-domdiff-bench` records paired browser evidence and compares model turns,
+token usage and evidence loss. Task completion is a separate diagnostic. Each
+task has independent DOM and screenshot arms, with an explicitly chosen positive
+trial count per arm. Task contracts and completion rubrics are fixed before
+execution.
 
 Each run privately records both formats; its actor receives only the permitted
 observation. Browser profiles, memory and action histories are independent.
@@ -130,9 +131,9 @@ explicit inclusion policy rather than changing provenance.
 
 ## Completion and metrics
 
-Primary completion uses the run's screenshots plus model DOM text, shared action
-records, frozen criteria, final answer and technical status. The optional
-`actor_native` grade uses the actor's evidence format; it is not a replay of the
+The paired completion diagnostic uses the run's screenshots plus model DOM text,
+shared action records, frozen criteria, final answer and technical status. The
+optional `actor_native` grade uses the actor's evidence format; it is not a replay of the
 exact actor prompt. Exact-final-answer controls support an offline answer check.
 The [evaluation protocol](evaluation-protocol.md) defines scoring, denominators,
 metric fields and the separation between technical outcomes, actor claims and
@@ -142,7 +143,9 @@ independent completion.
 | --- | --- |
 | Model turn | A received actor response, including rejected proposals, parsing failures and termination. |
 | Failed transport attempt | Separate from turns; retains duration/status and reported usage, with missing usage unknown. |
-| Arm comparison tokens | Actor plus its matching native verifier: DOM arm plus DOM verifier; screenshot arm plus screenshot verifier. Both verifiers still run on each recording for the audit. |
+| Comparison cohort | `matched_tasks` retains the same tasks across both arms and every selected trial, excluding final technical outcomes. `paired_nontechnical` and `available_nontechnical` are supplementary views. |
+| Tokens | Actor plus its matching native verifier: DOM arm plus DOM verifier; screenshot arm plus screenshot verifier. Actor-plus-both-verifiers and actor-only totals remain separate. Both verifiers still run on each recording for the audit. |
+| Completion diagnostic | Paired rubric verdicts and pass@k describe saved judgments; they do not rank the arms or select the comparison cohort. |
 | Actor-only tokens per turn | Actor input/output are reported separately over received responses with known respective usage. Cached input and thinking are subsets. |
 | Stall advisory | Exact duplicate activation, two-action cycle or recent-stall matches are private, advisory-only and symmetric. They neither reject nor stop a run. The first match contributes one count. |
 | Costs | Actor, prior technical attempts and each judge stream stay separate; incomplete usage does not establish zero spend. |
@@ -150,7 +153,9 @@ independent completion.
 The [token accounting contract](evaluation-protocol.md#token-accounting) keeps
 the opposite-format verifier, completion, inventory, adjudication and rubric
 preparation visible as evaluation overhead. All cost streams remain visible for
-full-experiment accounting.
+full-experiment accounting. The [comparison policy](evaluation-protocol.md#denominators-and-coverage)
+defines cohort membership and usage coverage; the [results](../results/README.md)
+contain the measured collection.
 
 ## Browser recovery
 
@@ -164,7 +169,8 @@ remain recorded.
 Browser/renderer crashes, CDP stalls, capture failures, exhausted reference
 snapshots, recorder errors, exhausted transient actor transport retries and input
 preflight technical errors can receive one fresh attempt. The final attempt
-supplies success, turns and tokens; prior technical-attempt costs remain separate.
+supplies the actor recording. Final technical outcomes are excluded from turn,
+token and evidence-loss comparisons; all attempt costs remain accounted for.
 A second technical failure is not counted as an actor failure. Website blocks,
 actor failure, turn caps and provider auth/quota/billing outcomes do not trigger
 this technical rerun.

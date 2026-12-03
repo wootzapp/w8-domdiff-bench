@@ -2,10 +2,9 @@
 
 `w8-domdiff-bench` records paired browser evidence for evidence-loss analysis and
 runs browser tasks with two independent actor arms. Execution metrics include
-actor turns, token usage and task completion. The launcher schedules the work,
-the recorder connects observations
-to executed actions, and a separate judge grades each run against frozen task
-criteria.
+actor turns and token usage; task completion remains a diagnostic. The launcher
+schedules the work, the recorder connects observations to executed actions, and
+a separate judge grades each run against frozen task criteria.
 
 The browser runs in a `w8-core` container. The recorder and model clients run on
 the host, connecting to the browser through CDP and the installed action CLI.
@@ -25,6 +24,7 @@ permitted differences are defined in the
 | Attempt / recording | One actor execution and its saved evidence. A technical rerun is a separate fresh attempt within the same run. |
 | State | One recorded browser observation, initially or after an executable action, with artifact and capture metadata. |
 | Paired state | Screenshot and DOM artifacts from one state's capture interval in one attempt. A valid empty DOM export is paired; artifacts from different arms are not a pair. |
+| Tokens | Actor plus its matching native verifier in arm comparisons. Actor-plus-both-verifiers and actor-only totals are labelled separately. |
 | Completion | The independent verdict on frozen task criteria, separate from the actor's claimed outcome and recorder status. |
 | Evidence loss | Criterion-required support preserved by one format but absent or disconnected in the other, assessed within the same recording using shared context. Absence from both formats is not directional loss. |
 | Profile | A native-judge model assignment with isolated evaluation outputs, such as `primary` or `pro`; it is not an actor arm. |
@@ -41,7 +41,7 @@ permitted differences are defined in the
 | Actor loop | Build the selected observation request, validate one proposed action, execute it and record model usage and state transitions. | [`runner.py`](../w8bench/task_recorder/runner.py), [`prompts.py`](../w8bench/task_recorder/prompts.py) |
 | Action driver | Execute reference-targeted actions and shared browser input primitives. | [`agent_browser/client.py`](../w8bench/task_recorder/agent_browser/client.py) |
 | Recording validation/export | Check actor isolation, hashes and chronology; stage paired flat inputs with explicit gaps and provenance. | [`prepare_verifier_data.py`](../w8bench/task_recorder/prepare_verifier_data.py), [`trajectory.py`](../w8bench/task_recorder/trajectory.py) |
-| Completion grading | Apply a frozen task rubric to each run using a common judge evidence policy. | [`completion.py`](../w8bench/verifier/completion.py) |
+| Completion grading | Apply a frozen task rubric to each run using a common judge evidence policy for the completion diagnostic. | [`completion.py`](../w8bench/verifier/completion.py) |
 | DOM verification | Grade rubric criteria using recorded DOM text and action history. | [`verifier/dom_model/`](../w8bench/verifier/dom_model/) |
 | Screenshot verification | Grade the same rubric using recorded screenshots and action history. | [`verifier/screenshot_verifier/`](../w8bench/verifier/screenshot_verifier/) |
 | Verifier clients and types | Handle provider requests, usage, shared event/result types and frozen-rubric controls; retain modality-specific schemas in each scorer. | [`clients/`](../w8bench/verifier/clients/), [`models.py`](../w8bench/verifier/models.py), [`common.py`](../w8bench/verifier/common.py) |
@@ -215,7 +215,9 @@ provenance. Credentials and deployment locations are excluded from this
 behavioral contract.
 
 Actor-reported success, technical outcome and independent completion are
-separate fields. Aggregation uses the schedule as its denominator, exposes
-missing recordings and grading coverage, and accounts for actor and judge usage
-separately. See the [evaluation protocol](evaluation-protocol.md) for metric
-definitions and the [recording guide](recordings.md) for artifact fields.
+separate fields. The schedule retains every attempted run and its cost. Turn,
+token and evidence-loss comparisons exclude final technical outcomes and use
+the same tasks across both arms and selected trials as their primary cohort.
+Completion and pass@k remain diagnostics. Aggregation exposes unmatched arms,
+cohort membership and usage coverage. See the
+[evaluation protocol](evaluation-protocol.md) for metric definitions and the [recording guide](recordings.md) for artifact fields.

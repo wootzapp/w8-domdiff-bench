@@ -45,6 +45,7 @@ preparation and recording commands.
 | `trajectories/runN/<arm>/<task>/` | Paired verifier inputs and source hashes for that recording. |
 | `evaluations/runN/<arm>/<task>/` | Shared completion, profile-specific native results, audit and call receipts. |
 | `results/runN/` | Aggregated summaries, pairs, per-task metrics and report. |
+| `results/comparison/` | Combined trials, comparison cohorts and evidence-loss categories. |
 | `manifests/` | Verifier package integrity records. |
 
 Each `runN` contains one trial of the selected tasks in both arms. Formats are
@@ -91,4 +92,6 @@ hf upload WootzappLab/browser-agent-tasks \
 `web_surfer.log` is part of the recorded action history and remains included.
 Credentials, diagnostic logs, private curation and solution notes are not dataset
 artifacts. Recording and projection hashes in the receipts bind the published
-formats to the same task, arm and trial.
+formats to the same task, arm and trial. The [results](../results/README.md)
+identify the comparison cohorts; the [evaluation protocol](../docs/evaluation-protocol.md#denominators-and-coverage)
+defines technical exclusions and diagnostic completion judgments.

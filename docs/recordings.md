@@ -237,7 +237,8 @@ Read-only observation timeouts/internal errors permit a 3-second liveness probe
 and one reattachment/retry for a live target. Crash events stop further calls to
 the failed page. An action with uncertain delivery ends the attempt; no action is
 replayed. The schedule retains one fresh technical rerun and uses its final
-attempt for success, turns and tokens, with earlier technical costs separate.
+attempt as the actor recording. Final technical outcomes stay outside turn,
+token and evidence-loss comparisons, while all attempt costs remain accounted for.
 Known target destruction or transport closure prevents another actor request
 and prevents terminal acceptance. A response received before the failure check
 remains in turn and usage accounting, while the attempt ends as technical failure.
@@ -321,8 +322,11 @@ Judge usage includes provider totals, `unattributed_tokens` and
 `token_components_reconcile`. Reporting records aggregate discrepancies against
 per-call receipts in `usage_accounting`; unreconciled costs remain partial.
 
-Per-run summaries keep actor-only `token_usage` and `tokens_per_turn` alongside
-`arm_token_usage`, which follows the
+Per-run summaries retain `arm_token_usage` for actor plus matching verifier,
+with actor-plus-both-verifiers totals in comparison summaries and actor-only
+`token_usage` and `tokens_per_turn` alongside them. Comparison cohort membership does
+not alter these receipts. `comparison_cohorts` selects the nontechnical records
+used for published turn, token and evidence-loss comparisons, following the
 [token accounting contract](evaluation-protocol.md#token-accounting).
 
 | `arm_token_usage` field | Meaning |
@@ -337,7 +341,10 @@ Per-run summaries keep actor-only `token_usage` and `tokens_per_turn` alongside
 
 The opposite-format verifier still runs and retains its receipts. Completion,
 both verifiers, inventory, adjudication and rubric preparation remain visible in
-their own usage/cost streams for full-experiment accounting.
+their own usage/cost streams for full-experiment accounting. Completion and
+pass@k remain diagnostics rather than comparison rankings. The
+[denominator policy](evaluation-protocol.md#denominators-and-coverage) defines
+the three comparison cohorts.
 
 The two profiles preserve the same source hashes and validity date. Model
 assignments belong in the [datacard](datacard.md#judge-delivery); invocation and

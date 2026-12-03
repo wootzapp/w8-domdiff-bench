@@ -60,11 +60,16 @@ criterion/representation, with these columns:
 | `source` | Path to the accepted audit. |
 
 The [comparison command](runbook.md#compare-recorded-runs) exports all accepted
-loss findings to `evidence_categories.tsv`. Without an annotation, a finding stays
-`Unclassified`; its loss still counts. Review those rows and place each task's
-annotations beside its audit, then repeat comparison. Duplicate, stale or
+loss findings for the primary `matched_tasks` cohort to
+`evidence_categories.tsv`. `available_evidence_categories.tsv` retains findings
+from every available accepted audit, including technical final recordings; those
+records remain outside the main comparison denominators. Without an annotation,
+a finding stays `Unclassified`; its loss still counts. Review those rows and
+place each task's annotations beside its audit, then repeat comparison. Duplicate, stale or
 mismatched annotations are rejected. Audit JSON and recording files remain intact.
 
-Comparison writes category counts per actor arm and representation to
-`summary.json` and `report.md`. The TSV retains each finding's identity and
-rationale. Keep primary and Pro annotations in their respective profile folders.
+Comparison writes category counts per cohort, actor arm and representation to
+`summary.json`; `report.md` presents the primary cohort. Each TSV retains the
+finding's identity and rationale. Report labelled and `Unclassified` counts
+together; a category count does not count independent facts. Keep primary and
+Pro annotations in their respective profile folders.
