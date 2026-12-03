@@ -52,7 +52,7 @@ provider supplied a token total.
 ## Results and verification
 
 The [results index](README.md) defines the three reporting cohorts and links the
-[exact summary](summary.json), [comparison](comparison.md), and
+[exact summary](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json), [comparison](comparison.md), and
 [category findings](evidence_categories.tsv). The [root report](../README.md)
 follows the study design through the recorded findings and limitations. The
 [evaluation protocol](../docs/evaluation-protocol.md) specifies stage validation,

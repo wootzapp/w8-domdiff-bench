@@ -23,9 +23,9 @@ plus matching native, 10.48% for actor plus both natives, and 3.15% for actor-on
 tokens. Matching verification means `dom_model` in the DOM arm and
 `screenshot_verifier` in the screenshot arm. Other judging stages stay separate.
 
-![Task-level DOM/screenshot matching-verifier token ratios.](../docs/assets/evaluations/task_token_ratios.svg)
+![Category-level DOM/screenshot actor-plus-matching-verifier token ratios.](../docs/assets/evaluations/category_token_ratios.svg)
 
-*Each cell compares one task and trial; 1× is equal usage. Grey rows are outside the matched cohort. Colours indicate the lower-token arm, not completion quality. [PNG](../docs/assets/evaluations/task_token_ratios.png).*
+*Each cell compares one difficulty category and trial on the matched panel; 1× is equal usage. Colours indicate the lower-token arm, not completion quality. [PNG](../docs/assets/evaluations/category_token_ratios.png).*
 
 ## Primary matched-panel evidence
 
@@ -55,6 +55,9 @@ reduction is undefined, but they remain in rate and rate-difference intervals.
 
 ## Difficulty on the matched panel
 
+The [category metrics](difficulty_metrics.tsv) retain exact totals and evidence rates
+for all four difficulty groups and both arms.
+
 | Difficulty | Arm | Recordings | Turns | Actor + matching native | Actor + both natives | Actor tokens |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | easy | DOM | 30 | 110 | 3,193,002 | 5,835,264 | 421,379 |
@@ -69,6 +72,43 @@ reduction is undefined, but they remain in rate and rate-difference intervals.
 Difficulty is a task-scope label, not a different execution limit. Ten easy and
 ten medium tasks remain in the matched panel; nine hard and nine complex tasks
 remain after the common-task restriction. Each appears in three trials per arm.
+
+### Evidence by difficulty
+
+| Difficulty | Driving arm | Criteria | Screenshot loss | DOM loss |
+|---|---|---:|---:|---:|
+| Easy | DOM | 189 | 16 (8.47%) | 0 (0.00%) |
+| Easy | Screenshot | 189 | 0 (0.00%) | 0 (0.00%) |
+| Medium | DOM | 204 | 15 (7.35%) | 0 (0.00%) |
+| Medium | Screenshot | 204 | 0 (0.00%) | 0 (0.00%) |
+| Hard | DOM | 264 | 17 (6.44%) | 16 (6.06%) |
+| Hard | Screenshot | 264 | 0 (0.00%) | 18 (6.82%) |
+| Complex | DOM | 249 | 13 (5.22%) | 13 (5.22%) |
+| Complex | Screenshot | 249 | 4 (1.61%) | 12 (4.82%) |
+
+![Category evidence-loss rates, keeping driver and format separate.](../docs/assets/evaluations/category_evidence_loss.svg)
+
+*Every difficulty has two driving arms and two format-loss values within each arm. [PNG](../docs/assets/evaluations/category_evidence_loss.png).*
+
+### Category observations
+
+Token comparisons below include the actor and its matching native verifier.
+
+| Difficulty | Token and turn observation | Evidence observation |
+|---|---|---|
+| Easy | DOM uses 5.78% more matching-verifier tokens despite 3.51% fewer turns; actor-only tokens are also higher. | Sixteen screenshot losses occur in DOM-driven recordings; the other three driver/format cells have no detected directional loss. |
+| Medium | Matching-verifier tokens are nearly tied: DOM uses 0.33% fewer, with 8.56% fewer turns. Actor-only DOM usage is higher. | Fifteen screenshot losses occur in DOM-driven recordings; both formats have no detected loss in screenshot-driven recordings. |
+| Hard | DOM uses 8.80% fewer matching-verifier tokens and 16.18% fewer turns. | DOM-driven format losses are close (17 screenshot, 16 DOM); screenshot-driven recordings have 18 DOM losses and no screenshot losses. |
+| Complex | DOM has the largest matching-token reduction, 13.25%, and uses 17.88% fewer turns. | DOM-driven losses tie at 13 per format; screenshot-driven recordings have four screenshot losses and 12 DOM losses. |
+
+These observations describe the retained corpus. A zero directional-loss count
+does not establish complete evidence, and fewer tokens or turns do not establish
+greater completion quality. Every percentage comparison uses screenshot usage
+as denominator.
+
+![Per-recording token scopes and actor turns by difficulty.](../docs/assets/evaluations/difficulty_tokens_turns.svg)
+
+*Token panels appear in matching-verifier, both-verifiers and actor-only order; the fourth panel shows actor turns. [PNG](../docs/assets/evaluations/difficulty_tokens_turns.png).*
 
 ![Actor-turn distributions by difficulty and arm.](../docs/assets/evaluations/turn_distributions.svg)
 
@@ -91,7 +131,7 @@ comparison reference. Each arm has 39 recordings per trial.
 
 The paired task/trial view requires both arms to qualify for that task and
 trial: 38 pairs in run1 and 39 in each of run2 and run3. Its exact metrics are in
-[summary.json](summary.json), alongside the available and fully matched views.
+[summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json), alongside the available and fully matched views.
 
 ## Diagnostic final outcomes
 

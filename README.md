@@ -277,7 +277,45 @@ Both gap intervals include zero. These intervals describe variation under task-a
 
 *Figure 4. Each driver has two within-recording format-loss rates. Whiskers show paired task-and-trial 95% intervals with audit labels fixed. The gap intervals in the table include zero; individual rate bars do not establish format dominance. [PNG](docs/assets/evaluations/evidence_loss_intervals.png).*
 
-### 6.3 Types of Losses
+### 6.3 Results by Task Difficulty
+
+The matched panel retains 10 easy, 10 medium, nine hard and nine complex tasks.
+Each appears in three trials per arm. Difficulty has the same 200-turn cap;
+the differences below describe observed work rather than a different budget.
+
+| Difficulty | Recordings per arm | DOM actor + matching-verifier tokens versus screenshot | DOM model turns versus screenshot |
+|---|---:|---:|---:|
+| Easy | 30 | 5.78% more | 3.51% fewer |
+| Medium | 30 | 0.33% fewer | 8.56% fewer |
+| Hard | 27 | 8.80% fewer | 16.18% fewer |
+| Complex | 27 | 13.25% fewer | 17.88% fewer |
+
+*Table 3. Differences use screenshot totals as denominator. Matching verification means DOM verification in the DOM arm and screenshot verification in the screenshot arm. Full category totals and both secondary token scopes are in the [category comparison](results/comparison.md#difficulty-on-the-matched-panel).*
+
+Easy tasks use more actor-plus-matching-verifier tokens in the DOM arm despite
+slightly fewer turns. Medium totals for that scope are nearly equal, while hard
+and complex tasks show larger DOM reductions in both tokens and turns.
+These aggregate differences do not establish greater answer accuracy.
+
+![Per-recording token scopes and model turns by task difficulty.](docs/assets/evaluations/difficulty_tokens_turns.svg)
+
+*Figure 5. Panels show actor plus matching verifier, actor plus both verifiers, actor only, and model turns, using the same category recordings in both arms. [PNG](docs/assets/evaluations/difficulty_tokens_turns.png).*
+
+Evidence retention also varies by difficulty and driver:
+
+- **Easy:** DOM-driven recordings have 16 screenshot losses and no DOM losses; screenshot-driven recordings have neither, across 189 criteria per driver.
+- **Medium:** DOM-driven recordings have 15 screenshot losses and no DOM losses; screenshot-driven recordings have neither, across 204 criteria per driver.
+- **Hard:** DOM-driven losses are close—17 screenshot and 16 DOM—while screenshot-driven recordings have no screenshot losses and 18 DOM losses, across 264 criteria per driver.
+- **Complex:** DOM-driven losses are tied at 13 per format; screenshot-driven recordings have four screenshot and 12 DOM losses, across 249 criteria per driver.
+
+![Directional evidence loss by task difficulty and driving arm.](docs/assets/evaluations/category_evidence_loss.svg)
+
+*Figure 6. Every category retains both driving arms and their two within-recording format-loss values. Counts are rubric-criterion findings, not independent browser faults. [PNG](docs/assets/evaluations/category_evidence_loss.png).*
+
+The [category ratio and turn-distribution figures](results/README.md#figures)
+show trial variation and recording-level spread behind these totals.
+
+### 6.4 Types of Losses
 
 The recorded annotations identify exact values, rules, explanations and coverage omissions among the loss findings. Category coverage is partial: **84 of 124** positive representation/criterion findings in the matched panel are unclassified. The counts below retain those unclassified findings rather than inferring a category from a site or task name.
 
@@ -294,17 +332,17 @@ The recorded annotations identify exact values, rules, explanations and coverage
 | Unclassified | 42 | 20 | 1 | 21 |
 | Total | **61** | **29** | **4** | **30** |
 
-*Table 3. Primary evidence-category counts on the matched panel, separated by driving arm and lost format. An unclassified or disputed annotation does not alter its saved loss flag.*
+*Table 4. Primary evidence-category counts on the matched panel, separated by driving arm and lost format. An unclassified or disputed annotation does not alter its saved loss flag.*
 
 ![Evidence-loss categories by driving arm and lost format.](docs/assets/evaluations/evidence_loss_categories.svg)
 
-*Figure 5. Category counts retain all 124 positive representation/criterion findings, including 84 unclassified findings. Category assignments do not alter accepted flags. [PNG](docs/assets/evaluations/evidence_loss_categories.png).*
+*Figure 7. Category counts retain all 124 positive representation/criterion findings, including 84 unclassified findings. Category assignments do not alter accepted flags. [PNG](docs/assets/evaluations/evidence_loss_categories.png).*
 
 The [category table](results/evidence_categories.tsv) retains task, trial, driver, criterion, format and finding identity for each assignment. A criterion can lose different items in both formats; category totals describe representation-level criterion findings rather than independent browser faults.
 
-### 6.4 Available Coverage and Diagnostic Outcomes
+### 6.5 Available Coverage and Diagnostic Outcomes
 
-Available nontechnical totals include 39 recordings per arm in each trial. Paired task/trial counts are 38 in `run1` and 39 in each of `run2` and `run3`. The primary 38-task panel uses the same tasks throughout, rather than comparing arm totals built from different task sets. Exact results for all three views are in [summary.json](results/summary.json).
+Available nontechnical totals include 39 recordings per arm in each trial. Paired task/trial counts are 38 in `run1` and 39 in each of `run2` and `run3`. The primary 38-task panel uses the same tasks throughout, rather than comparing arm totals built from different task sets. Exact results for all three views are in [summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json).
 
 Completion is diagnostic, not a ranked endpoint. The 240 scheduled final outcomes include 194 confirmed completions, 38 confirmed non-completions, two uncertain grades and six technical outcomes after technical status is separated from completion. An uncertain grade records insufficient observation support rather than a confirmed failure. Ordinary unsuccessful and uncertain recordings remain in the token/evidence cohorts; technical failures do not.
 
@@ -312,7 +350,7 @@ The matched recordings contain 5,236 states: 2,413 DOM-driven and 2,823 screensh
 
 ![Audit-eligible and navigation-flagged captured states by trial and arm.](docs/assets/evaluations/capture_coverage.svg)
 
-*Figure 6. The matched panel contains 5,127 audit-eligible states and 109 navigation-flagged states. Both formats remain recorded; the flags affect directional-audit eligibility. [PNG](docs/assets/evaluations/capture_coverage.png).*
+*Figure 8. The matched panel contains 5,127 audit-eligible states and 109 navigation-flagged states. Both formats remain recorded; the flags affect directional-audit eligibility. [PNG](docs/assets/evaluations/capture_coverage.png).*
 
 ## 7. Discussion
 
@@ -321,12 +359,6 @@ The matched recordings contain 5,236 states: 2,413 DOM-driven and 2,823 screensh
 A compact observation can reduce repeated input while the actor still takes additional turns, overlooks a fact or supplies an unsupported answer. Turn counts, actor tokens and retained evidence consequently describe different properties. Actor-plus-matching-verifier usage adds the verification work associated with that arm's observation, while the opposite native verifier remains necessary for the paired audit.
 
 Fewer tokens do not establish greater task quality. Completion diagnostics provide context for interpreting efficiency, and token totals remain distinct from monetary cost when usage components are incomplete. Likewise, a source-loss flag does not show whether the missing fact changed the actor's final answer.
-
-![Per-recording matching-verifier tokens and actor turns by difficulty.](docs/assets/evaluations/difficulty_tokens_turns.svg)
-
-*Figure 7. Means use 30 easy, 30 medium, 27 hard and 27 complex recordings per arm on the matched panel. Difficulty describes task scope; the shared execution cap is unchanged. [PNG](docs/assets/evaluations/difficulty_tokens_turns.png).*
-
-Task-level ratios and turn distributions expose variation hidden by these means; the [figure index](results/README.md#figures) links both views.
 
 ### 7.2 Driver Dependence and Metadata Parity
 
@@ -342,19 +374,14 @@ Fresh profiles, explicit target identity and durable usage receipts also make ex
 
 ### 7.4 Framework Development
 
-The recording and evaluation framework combines several controls that make its measurements more inspectable:
+Gemini models power both actors and every evaluation stage.
 
-| Area | Implementation | Contribution |
+| Area | Development | Contribution |
 |---|---|---|
-| Actor separation | Independent DOM/reference and screenshot/coordinate request paths with common task context and limits. | Makes the observation and targeting contract explicit. |
-| Paired capture | Raw capture before projection, per-phase timing, hashes and navigation/content/paint metadata. | Connects each source-loss claim to one recorded state and interval. |
-| Browser identity | Exact target binding through isolated-world identity and CDP metadata, with a tab/opener registry. | Prevents ambiguous page matching from silently selecting another target. |
-| Readiness and empty exports | Target/loader readiness plus two animation frames within the existing navigation deadline; honest empty DOM marker. | Preserves valid PDF/loading observations without inventing text. |
-| Recovery | Crash detection, read-only liveness recovery, bounded transport retries and one fresh technical attempt. | Separates delivery faults from actor decisions and keeps their usage inspectable. |
-| Evaluation controls | Shared frozen criteria, separate native profiles, within-recording auditing and effective-settings guards. | Keeps evidence pairing and methodological inputs verifiable. |
-| Accounting | Received-response turns, component coverage, native validation history and separate judge streams. | Distinguishes arm comparison tokens from full evaluation cost. |
-
-These controls support measurement and diagnosis. Their presence does not establish a causal improvement in actor accuracy or explain every difference between the two arms.
+| Browser recording | Isolated DOM/reference and screenshot/coordinate actors, paired capture, exact target identity, document readiness and bounded recovery. | Keeps observation boundaries, state identity and technical outcomes inspectable. |
+| Evaluation | Frozen criteria, separate native profiles, within-recording auditing and effective-settings guards. | Binds each judgment to its evidence and common controls. |
+| Accounting | Received-response turns, matching-verifier token comparisons, component coverage and separate judge streams. | Distinguishes arm usage from full evaluation overhead. |
+| Reproducibility | Trial ledgers, fresh-browser provenance, source fingerprints and portable offline aggregation. | Supports inspection and recomputation from the released artifacts. |
 
 ## 8. Limitations
 
@@ -503,7 +530,7 @@ From the repository root with the published recordings and evaluations in their 
   --output .runtime/analysis
 ```
 
-The command validates recorded controls, reads the saved results and writes offline summaries. Its output path must be available; report collisions use the command's sequence naming. Compare the cohort counts, actor usage, matching-native usage, evidence denominators and category counts with [results/summary.json](results/summary.json). No actor or judge generation is needed to reproduce saved-label arithmetic.
+The command validates recorded controls, reads the saved results and writes offline summaries. Its output path must be available; report collisions use the command's sequence naming. Compare the cohort counts, actor usage, matching-native usage, evidence denominators and category counts with [results/summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json). No actor or judge generation is needed to reproduce saved-label arithmetic.
 
 ### D.4 Source Verification
 
@@ -523,7 +550,7 @@ Saved audits under `evaluations/runN/<arm>/<task>/primary/evidence_audit.json` r
 
 ### E.3 Task Summaries
 
-[summary.json](results/summary.json) contains the exact aggregate metrics, stated cohorts, exclusions and coverage. Per-task and paired records are linked by the [results index](results/README.md). Their identities preserve task, trial, driver, recording fingerprint and frozen rubric.
+[summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json) contains the exact aggregate metrics, stated cohorts, exclusions and coverage. Per-task and paired records are linked by the [results index](results/README.md). Their identities preserve task, trial, driver, recording fingerprint and frozen rubric.
 
 ### E.4 Reference Results
 

@@ -35,13 +35,27 @@ The direction reverses between drivers. The comparison does not pair evidence
 from different actors or establish a universal format ranking. Completion grades
 are diagnostic rather than a ranked endpoint.
 
+## Results by difficulty
+
+| Difficulty | Actor + matching-verifier token comparison | Turn comparison | Driver-aware evidence observation |
+|---|---|---|---|
+| Easy | DOM uses 5.78% more. | DOM uses 3.51% fewer. | Sixteen screenshot losses in DOM-driven recordings; no directional loss in screenshot-driven recordings. |
+| Medium | DOM uses 0.33% fewer. | DOM uses 8.56% fewer. | Fifteen screenshot losses in DOM-driven recordings; no directional loss in screenshot-driven recordings. |
+| Hard | DOM uses 8.80% fewer. | DOM uses 16.18% fewer. | DOM-driven losses are 17 screenshot/16 DOM; screenshot-driven losses are 0 screenshot/18 DOM. |
+| Complex | DOM uses 13.25% fewer. | DOM uses 17.88% fewer. | DOM-driven losses tie at 13; screenshot-driven losses are 4 screenshot/12 DOM. |
+
+Each comparison uses the same category recordings in both arms and screenshot
+usage as the percentage denominator. The [category comparison](comparison.md#difficulty-on-the-matched-panel)
+contains exact token totals, evidence denominators and the interpretation table.
+
 ## Artifacts
 
 | Artifact | Contents | Verification |
 | --- | --- | --- |
-| [summary.json](summary.json) | Exact metrics, comparison cohorts, exclusions, usage and evidence coverage. | Recompute from the selected ledgers and saved evaluation receipts. |
+| [summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json) | Exact metrics, comparison cohorts, exclusions, usage and evidence coverage. | Recompute from the selected ledgers and saved evaluation receipts. |
 | [comparison.md](comparison.md) | Trial, arm, difficulty and evidence comparisons. | Reconcile displayed values with unrounded summary fields. |
 | [recording_metrics.tsv](recording_metrics.tsv) | Task/arm/trial turns, usage, outcomes and cohort membership. | Follow recording and rubric identities to source receipts. |
+| [difficulty_metrics.tsv](difficulty_metrics.tsv) | Matching-verifier, both-verifiers and actor-only token totals, turns and driver-aware evidence rates by difficulty. | Sum the retained recording and criterion rows by category and arm. |
 | [criterion_results.tsv](criterion_results.tsv) | Criterion-level directional loss, verifier misses and source identity. | Reconcile flags and denominators with the accepted audit. |
 | [source_manifest.json](source_manifest.json) | Selected input identities, hashes and source controls. | Match the published catalog, recording and evaluation fingerprints. |
 | [Paired trajectory indexes](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture/trajectories) | `trajectories/runN/pairs.jsonl` indexes each recording's prepared screenshot and DOM inputs. | Check task, trial, driver and recording identity; evidence remains paired within each recording. |
@@ -59,8 +73,9 @@ geometry; PNG files provide raster copies.
 | Resource overview | Matching-verifier, both-verifiers and actor-only token totals, followed by model turns. | [SVG](../docs/assets/evaluations/comparison_overview.svg) · [PNG](../docs/assets/evaluations/comparison_overview.png) |
 | Trial comparison | Matching-verifier token totals and model turns for each trial. | [SVG](../docs/assets/evaluations/trial_tokens_turns.svg) · [PNG](../docs/assets/evaluations/trial_tokens_turns.png) |
 | Evidence-loss intervals | Four driver/format rates and paired saved-label intervals. | [SVG](../docs/assets/evaluations/evidence_loss_intervals.svg) · [PNG](../docs/assets/evaluations/evidence_loss_intervals.png) |
-| Difficulty comparison | Per-recording matching-verifier tokens and actor turns by difficulty. | [SVG](../docs/assets/evaluations/difficulty_tokens_turns.svg) · [PNG](../docs/assets/evaluations/difficulty_tokens_turns.png) |
-| Task token ratios | DOM/screenshot matching-verifier token ratios for every task and trial. | [SVG](../docs/assets/evaluations/task_token_ratios.svg) · [PNG](../docs/assets/evaluations/task_token_ratios.png) |
+| Difficulty comparison | Matching-verifier, both-verifiers and actor-only token means, followed by actor turns by difficulty. | [SVG](../docs/assets/evaluations/difficulty_tokens_turns.svg) · [PNG](../docs/assets/evaluations/difficulty_tokens_turns.png) |
+| Category token ratios | DOM/screenshot matching-verifier token ratios for each difficulty and trial. | [SVG](../docs/assets/evaluations/category_token_ratios.svg) · [PNG](../docs/assets/evaluations/category_token_ratios.png) |
+| Category evidence loss | Easy, medium, hard and complex format-loss rates, separated by driving arm. | [SVG](../docs/assets/evaluations/category_evidence_loss.svg) · [PNG](../docs/assets/evaluations/category_evidence_loss.png) |
 | Turn distributions | Recording-level turns, medians and interquartile ranges by difficulty. | [SVG](../docs/assets/evaluations/turn_distributions.svg) · [PNG](../docs/assets/evaluations/turn_distributions.png) |
 | Loss categories | Positive criterion/format findings, including unclassified findings. | [SVG](../docs/assets/evaluations/evidence_loss_categories.svg) · [PNG](../docs/assets/evaluations/evidence_loss_categories.png) |
 | Capture coverage | Eligible and navigation-flagged states, separated by trial and driver. | [SVG](../docs/assets/evaluations/capture_coverage.svg) · [PNG](../docs/assets/evaluations/capture_coverage.png) |
