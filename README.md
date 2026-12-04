@@ -225,7 +225,7 @@ The dataset includes evaluation and adjudication artifacts for all 240 final rec
 
 ![Matched-panel resource use in the two actor arms.](docs/assets/evaluations/comparison_overview.svg)
 
-*Figure 2. Each panel pairs DOM and screenshot totals on a zero-based axis, with the relative DOM reduction labelled above. Token scopes appear as actor plus matching verifier, actor plus both verifiers, then actor only, followed by model turns. [PNG](docs/assets/evaluations/comparison_overview.png).*
+*Figure 2. Screenshot totals are indexed to 100. Token panels show actor plus matching verifier, actor plus both verifiers, then actor only; the final panel shows received actor responses. Labels retain measured totals. [PNG](docs/assets/evaluations/comparison_overview.png).*
 
 The matched panel contains 114 final recordings per arm: the same 38 tasks in each of three trials. Actor response usage is complete. Native provider totals are retained where their input/output billing split is incomplete; unknown components are not treated as zero.
 

@@ -182,8 +182,8 @@ only from the undefined relative-reduction calculation.
 
 ![Matched-panel model turns and token scopes.](../docs/assets/evaluations/comparison_overview.svg)
 
-*Each panel pairs DOM and screenshot totals on a zero-based axis, with absolute
-values inside the bars and the relative DOM reduction labelled above.*
+*Screenshot totals are indexed to 100. Labels show measured totals. Dark red
+identifies DOM and orange identifies screenshots throughout the paired charts.*
 
 Mean turns per recording are 21.19 for DOM and 24.76 for screenshots. Mean actor
 usage per turn is higher for DOM, 4,321.53 versus 3,818.76 tokens. Fewer turns and
