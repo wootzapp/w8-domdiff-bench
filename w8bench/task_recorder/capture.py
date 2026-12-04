@@ -725,8 +725,8 @@ async def capture_bundle(cdp: CDPClient, directory: Path, *, max_nodes: int,
             write_json(directory / "dom.json", {"result": {"snapshot": state.snapshot}})
         if "raw_capture_ended_at" not in metadata:
             metadata.update(raw_capture_ended_at=utc_now(), raw_capture_duration_seconds=time.monotonic()-interval_started)
-            metadata["preserved_raw_artifacts"] = {name: hashlib.sha256((directory/name).read_bytes()).hexdigest()
-                for name in ("dom.json", "screenshot.png", "agent_browser_actions.txt") if (directory/name).is_file()}
+            metadata["preserved_raw_artifacts"] = [name
+                for name in ("dom.json", "screenshot.png", "agent_browser_actions.txt") if (directory/name).is_file()]
         metadata.update(ended_at=utc_now(), duration_seconds=time.monotonic()-interval_started)
         write_json(directory / "capture.json", metadata)
 

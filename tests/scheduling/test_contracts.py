@@ -35,7 +35,7 @@ def test_each_actor_reads_the_frozen_catalog_when_the_original_changes(tmp_path,
     row = {"task_id": "custom", "instruction": "Read the heading.", "start_url": "https://example.test/"}
     original = (json.dumps(row) + "\n").encode()
     catalog.write_bytes(original)
-    remote = 'https://example.test/resolve/paired-capture/tasks.jsonl'
+    remote = 'https://example.test/resolve/main/tasks.jsonl'
     downloads = []
     def download(request, timeout):
         assert request.full_url == remote
@@ -80,6 +80,7 @@ def test_scheduled_rows_include_full_stage_and_actor_policy(effective_settings_b
         assert contract["rubric_sha256"] == canonical_sha256({"items": [{"criterion": "heading",
             "description": "Report the heading.", "max_points": 1, "earned_points": None, "justification": None}]})
         assert "recorder_code_sha256" not in json.dumps(contract)
+        assert "recorder_code_sha256" not in row["configuration"]
         assert "image" not in contract["actor"]
     assert rows[0]["effective_settings"] == rows[1]["effective_settings"]
 

@@ -990,8 +990,6 @@ def _recording_manifest(args, task, profile, mode, viewport):
             "action_vocabulary": ACTION_SCHEMA["properties"]["action"]["enum"],
             "actor_protocol": ACTOR_PROTOCOL,
             "max_consecutive_rejections": MAX_CONSECUTIVE_REJECTIONS,
-            "recorder_code_sha256": hashlib.sha256(b"".join(
-                f.read_bytes() for f in sorted(Path(__file__).resolve().parents[1].rglob("*.py")))).hexdigest(),
             "action_schema_sha256": hashlib.sha256(json.dumps(ACTION_SCHEMA if mode == "dom" else SCREENSHOT_ACTION_SCHEMA, sort_keys=True).encode()).hexdigest(),
             "prompt_sha256": hashlib.sha256((DOM_PROMPT if mode == "dom" else SCREENSHOT_PROMPT).encode()).hexdigest(),
             "human_intervention": False, "automatic_redirects": False,

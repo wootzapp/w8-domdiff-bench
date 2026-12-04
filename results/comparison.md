@@ -1,6 +1,7 @@
-# Recorded-run comparison
+# Browser-Agent Results Across Trials
 
-The primary comparison uses the same 38 tasks in both arms in all three trials.
+The primary `w8-domdiff-bench` comparison uses the same 38 `browser-agent-tasks`
+in the DOM and screenshot arms across all three trials.
 Technical outcomes are excluded from token and evidence-loss measurements;
 completion grades remain diagnostic. All figures below are reconstructed from
 saved receipts without generation calls.
@@ -131,7 +132,7 @@ comparison reference. Each arm has 39 recordings per trial.
 
 The paired task/trial view requires both arms to qualify for that task and
 trial: 38 pairs in run1 and 39 in each of run2 and run3. Its exact metrics are in
-[summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json), alongside the available and fully matched views.
+[summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/summary.json), alongside the available and fully matched views.
 
 ## Diagnostic final outcomes
 

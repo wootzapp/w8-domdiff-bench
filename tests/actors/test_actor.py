@@ -156,6 +156,7 @@ def test_actor_manifest_records_actual_viewport_capture_and_timeout_settings(run
         assert contract["agent_browser_timeout"] == 90 and contract["transport_timeout"] == 180 and contract["cdp_timeout"] == 90
         assert set(contract["prompt_sha256"]) == {"dom", "screenshot"}
         assert "recorder_code_sha256" not in contract
+        assert "recorder_code_sha256" not in manifest["controls"]
         assert contract["model"] == "gemini-3.8-flash"
     assert contracts[0] == contracts[1]
 

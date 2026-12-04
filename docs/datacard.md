@@ -6,7 +6,8 @@ task has independent DOM and screenshot arms, with an explicitly chosen positive
 trial count per arm. Task contracts and completion rubrics are fixed before
 execution.
 
-Each run privately records both formats; its actor receives only the permitted
+Wootzapp Browser runs in the `w8-core:domdiff-bench` container. Each execution
+privately records both formats; its browser agent receives only the permitted
 observation. Browser profiles, memory and action histories are independent.
 The [architecture glossary](architecture.md#terminology) defines the terms used
 throughout the documentation. The [runbook](runbook.md) gives the execution order
@@ -183,10 +184,9 @@ remain shared between arms.
 
 ## Task catalog and provenance
 
-The [catalog](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/tasks.jsonl) contains `task_01` through
+The [catalog](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/tasks.jsonl) contains `task_01` through
 `task_40`: easy `task_01`–`task_10`, medium `task_11`–`task_20`, hard
-`task_21`–`task_30` and complex `task_31`–`task_40`. Its SHA-256 is
-`2d46b590a49921984cf48504775f37a78bb60ecfc5ed5119e0e6f8c3a36d7d38`.
+`task_21`–`task_30` and complex `task_31`–`task_40`.
 The [dataset README](../data/README.md) is the schema, constraints and difficulty
 reference. Workload guidance does not change the shared turn cap or determine
 success.

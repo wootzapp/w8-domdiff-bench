@@ -1,7 +1,8 @@
 # Runbook
 
-Follow this guide to build the browser, record tasks and evaluate their paired
-DOM/screenshot evidence. Use the [README](../README.md) for the project overview.
+This guide covers building the `w8-core` browser image, recording
+`browser-agent-tasks` and evaluating paired DOM/screenshot evidence with
+`w8-domdiff-bench`. Use the [README](../README.md) for the project overview.
 
 | Workflow | Sections |
 | --- | --- |
@@ -88,7 +89,7 @@ From the directory containing `w8-browser-build`, or your chosen workspace for
 evaluation-only use:
 
 ```bash
-git clone --branch paired-capture https://github.com/wootzapp/w8-domdiff-bench.git
+git clone https://github.com/wootzapp/w8-domdiff-bench.git
 cd w8-domdiff-bench
 ```
 
@@ -109,12 +110,12 @@ Install the Hugging Face CLI and download the catalog and frozen rubrics:
 curl -LsSf https://hf.co/cli/install.sh | bash
 export PATH="$HOME/.local/bin:$PATH"
 hf download WootzappLab/browser-agent-tasks tasks.jsonl \
-  --type dataset --revision paired-capture --local-dir data
+  --type dataset --local-dir data
 hf download WootzappLab/browser-agent-tasks --include "rubrics/*.json" \
-  --type dataset --revision paired-capture --local-dir data
+  --type dataset --local-dir data
 ```
 
-The [dataset branch](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture)
+The [`browser-agent-tasks` dataset](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks)
 stores published data. The launcher fetches tasks from `TASK_CATALOG_URL` and
 freezes the catalog once per batch. `--catalog-file` selects an explicit local
 snapshot; the local `data/` copy serves offline checks and rubric preparation.
@@ -176,7 +177,7 @@ ACTOR_MODEL=gemini-3.8-flash
 NATIVE_JUDGE_PROFILE=primary
 EVIDENCE_AUDIT_MODEL=gemini-3.1-pro-preview
 EVIDENCE_ADJUDICATOR_MODEL=gemini-4-argon
-TASK_CATALOG_URL=https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/resolve/paired-capture/tasks.jsonl
+TASK_CATALOG_URL=https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/resolve/main/tasks.jsonl
 ```
 
 Models and judge endpoints are listed in the [datacard](datacard.md#judge-delivery)

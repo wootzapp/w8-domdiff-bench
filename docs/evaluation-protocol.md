@@ -1,7 +1,7 @@
 # Evaluation protocol
 
-Evaluation compares two independent browser actors on the same task, with an
-explicit positive trial count per arm. Each actor has its own action history,
+`w8-domdiff-bench` evaluates two independent browser agents on the same task,
+with an explicitly chosen positive trial count per arm. Each actor has its own action history,
 observations, memory and final answer. Completion is graded against the same
 frozen task criteria, using evidence saved within the run being assessed.
 

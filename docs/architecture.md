@@ -1,10 +1,11 @@
 # Architecture
 
-`w8-domdiff-bench` records paired browser evidence for evidence-loss analysis and
-runs browser tasks with two independent actor arms. Execution metrics include
-actor turns and token usage; task completion remains a diagnostic. The launcher
-schedules the work, the recorder connects observations to executed actions, and
-a separate judge grades each run against frozen task criteria.
+`w8-domdiff-bench` runs browser agents in independent DOM and screenshot arms
+and records both representations of each visited state. The framework measures
+model turns, token usage and within-run evidence loss. Its launcher schedules
+tasks, the recorder binds observations to actions, and the evaluation pipeline
+applies frozen rubrics through completion grading, native verifiers and source
+audits. Completion grades are reported as diagnostics.
 
 The browser runs in a `w8-core` container. The recorder and model clients run on
 the host, connecting to the browser through CDP and the installed action CLI.

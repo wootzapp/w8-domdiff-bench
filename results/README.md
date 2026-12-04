@@ -1,7 +1,9 @@
-# Results
+# w8-domdiff-bench Results
 
-The primary comparison covers **38 tasks in both arms across three trials**:
-228 final recordings and 302 frozen criteria per driving arm per trial. Technical
+The `browser-agent-tasks` collection contains 40 tasks performed by DOM and
+screenshot browser agents in `w8-core`. The primary comparison covers **38 tasks
+in both arms across three trials**: 228 final recordings and 302 frozen criteria
+per driving arm per trial. Technical
 failures are outside token and evidence-loss comparisons. Ordinary unsuccessful
 and uncertain recordings remain included when their evidence is usable.
 
@@ -31,11 +33,11 @@ The screenshot-minus-DOM gap has a 95% task-and-trial resampling interval of
 for screenshot-driven recordings. Both include zero; saved audit labels remain
 fixed in this calculation.
 
-The direction reverses between drivers. The comparison does not pair evidence
-from different actors or establish a universal format ranking. Completion grades
+The lower-loss representation depends on the driving arm. Each source audit
+compares the two formats of one recorded execution. Completion grades
 are diagnostic rather than a ranked endpoint.
 
-## Results by difficulty
+## w8-domdiff-bench Results by difficulty
 
 | Difficulty | Actor + matching-verifier token comparison | Turn comparison | Driver-aware evidence observation |
 |---|---|---|---|
@@ -52,16 +54,15 @@ contains exact token totals, evidence denominators and the interpretation table.
 
 | Artifact | Contents | Verification |
 | --- | --- | --- |
-| [summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json) | Exact metrics, comparison cohorts, exclusions, usage and evidence coverage. | Recompute from the selected ledgers and saved evaluation receipts. |
+| [summary.json](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/summary.json) | Exact metrics, comparison cohorts, exclusions, usage and evidence coverage. | Recompute from the selected ledgers and saved evaluation receipts. |
 | [comparison.md](comparison.md) | Trial, arm, difficulty and evidence comparisons. | Reconcile displayed values with unrounded summary fields. |
-| [recording_metrics.tsv](recording_metrics.tsv) | Task/arm/trial turns, usage, outcomes and cohort membership. | Follow recording and rubric identities to source receipts. |
+| [recording_metrics.tsv](recording_metrics.tsv) | Task/arm/trial turns, usage, outcomes and cohort membership. | Follow task, arm and run identifiers to source receipts. |
 | [difficulty_metrics.tsv](difficulty_metrics.tsv) | Matching-verifier, both-verifiers and actor-only token totals, turns and driver-aware evidence rates by difficulty. | Sum the retained recording and criterion rows by category and arm. |
 | [criterion_results.tsv](criterion_results.tsv) | Criterion-level directional loss, verifier misses and source identity. | Reconcile flags and denominators with the accepted audit. |
-| [source_manifest.json](source_manifest.json) | Selected input identities, hashes and source controls. | Match the published catalog, recording and evaluation fingerprints. |
-| [Paired trajectory indexes](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture/trajectories) | `trajectories/runN/pairs.jsonl` indexes each recording's prepared screenshot and DOM inputs. | Check task, trial, driver and recording identity; evidence remains paired within each recording. |
+| [Paired trajectory indexes](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/main/trajectories) | `trajectories/runN/pairs.jsonl` indexes each recording's prepared screenshot and DOM inputs. | Check task, trial, driver and recording identity; evidence remains paired within each recording. |
 | [evidence_categories.tsv](evidence_categories.tsv) | Source-loss findings, category coverage, rationale and identity hashes. | Match each row to the original adjudicated finding. |
 | [EVALUATIONS.md](EVALUATIONS.md) | Evaluation scope, counting and interpretation. | Follow the method and artifact references. |
-| [Dataset artifacts](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture) | Catalog, frozen rubrics, recordings, trajectories and complete evaluations. | Use recording/source hashes and evaluation result fingerprints. |
+| [Dataset artifacts](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks) | Catalog, frozen rubrics, recordings, trajectories and complete evaluations. | Use recording/source hashes and evaluation result fingerprints. |
 
 ## Figures
 
@@ -100,9 +101,8 @@ are valid captured evidence rather than missing files.
 
 Category coverage is partial: 84 of 124 positive representation/criterion
 findings are `Unclassified`. One accepted screenshot-loss flag in run1 DOM
-task_36 criterion 7 conflicts with its explanation. Its flag remains in the
-reported counts, and the concern remains explicit. Hash validation does not
-resolve interpretation conflicts or validate automated labels.
+task_36 criterion 7 conflicts with its explanation. The reported counts retain the saved flag; the conflicting explanation remains
+a limitation of the automated annotation.
 
 ## Offline reproduction
 

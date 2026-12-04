@@ -32,6 +32,6 @@ the commands available to the actor.
 
 The launcher uses the container's CDP port for the CLI and the published host port
 for recorder CDP. Container name and CLI command remain configurable. The DOM run
-manifest records `action_driver_version`; all runs record browser build provenance,
-shared settings and the source hash of the recorder implementation. See the
+manifest records `action_driver_version`; all runs record browser build provenance
+and shared settings. See the
 [runbook](../../../docs/runbook.md) for browser configuration and recording commands.

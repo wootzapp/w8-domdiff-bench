@@ -796,9 +796,7 @@ def _batch_schedule(
                         "allow_expired": args.allow_expired,
                         "base_url": os.environ.get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"),
                         "browser_lang": os.environ.get("BROWSER_LANG", "en-US"),
-                        "browser_accept_language": os.environ.get("BROWSER_ACCEPT_LANGUAGE", "en-US,en;q=0.9"),
-                        "recorder_code_sha256": hashlib.sha256(b"".join(
-                            f.read_bytes() for f in sorted((ROOT / "w8bench").rglob("*.py")))).hexdigest()},
+                        "browser_accept_language": os.environ.get("BROWSER_ACCEPT_LANGUAGE", "en-US,en;q=0.9")},
                     "rubric": str(rubric) if rubric else None,
                     "rubric_sha256": hashlib.sha256(rubric.read_bytes()).hexdigest() if rubric and rubric.is_file() else None,
                     "planning_only": planning_only,

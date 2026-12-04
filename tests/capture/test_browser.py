@@ -1497,7 +1497,7 @@ async def test_fairness_raw_capture_failure_preserves_acquired_evidence_without_
     assert observations==['ChromiumRL.captureStructuredSnapshot','Page.captureScreenshot']
     assert not (tmp_path/'state/dom_model.json').exists()
     metadata=json.loads((tmp_path/'state/capture.json').read_text())
-    assert set(metadata['preserved_raw_artifacts'])=={'dom.json'}
+    assert metadata['preserved_raw_artifacts'] == ['dom.json']
 
 @pytest.mark.asyncio
 async def test_fairness_capture_observes_known_frames_and_open_shadow_roots_with_partial_coverage(tmp_path,monkeypatch):

@@ -1,8 +1,8 @@
 # Recordings
 
-A recording is one actor attempt for a task, arm and trial. It contains the
-actor's observations and decisions, executed actions, final answer and both saved
-evidence formats. The [datacard](datacard.md#observation-modes) defines
+`w8-domdiff-bench` records each browser-agent attempt for one task, arm and
+trial. A recording contains the agent's observations and decisions, actions
+executed in `w8-core`, the final answer and both evidence formats. The [datacard](datacard.md#observation-modes) defines
 which observations reach each actor; passive artifacts remain recorder and judge
 data.
 
@@ -96,7 +96,7 @@ Diagnostic files live under `logs/<run-name>/<arm>/<task-id>/` and stay local:
 
 `manifest.controls` records requested model/endpoint, turn and output budgets,
 viewport, settle interval, memory limit, reasoning, temperature setting, locale,
-action vocabulary/schema and actor protocol/code/prompt hashes.
+action vocabulary, actor protocol, schema and prompt hashes.
 `returned_actor_models` records provider model IDs. `dom_capture_parameters` and
 `renderer_versions` describe saved DOM scope and rendering in both arms. The
 prompt hash is modality-specific; shared controls must match for comparison.

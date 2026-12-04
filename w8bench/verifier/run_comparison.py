@@ -474,7 +474,6 @@ def _score_verifier(name, normalizer, root, screenshot_task, dom_task, rubric, g
         stage.update(status="ungraded" if metrics.get("status") == "ungraded" or metrics.get("result", {}).get("status") == "ungraded" else "complete",
             artifacts_sha256={filename: hashlib.sha256((root / name / filename).read_bytes()).hexdigest()
                 for filename in ("result.json", "run_metrics.json")},
-            log_sha256=hashlib.sha256(log_path.read_bytes()).hexdigest(),
             usage=metrics.get("token_usage"), calls=metrics.get("llm_calls"),
             signals=metrics["result"], criteria=metrics["criteria"], penalty_criteria=metrics.get("penalty_criteria", []),
             evidence_diagnostics=metrics.get("dom_model_evidence_audit"),

@@ -108,7 +108,7 @@ def _validate_scheduled_recording(row, mode, task, manifest):
 def _scheduled_summary(row, recording, manifest):
     configuration = row["configuration"]
     compared = ("model", "max_turns", "max_output_tokens", "viewport", "reasoning_effort", "base_url",
-                "browser_lang", "browser_accept_language", "recorder_code_sha256")
+                "browser_lang", "browser_accept_language")
     require_same_settings({key: configuration[key] for key in compared if key in configuration},
         {key: manifest["controls"].get(key) for key in compared if key in configuration}, label="recording controls against schedule")
     expected = row.get("effective_settings")

@@ -1,9 +1,9 @@
-# Browser evidence evaluations
+# Browser-Agent Evaluation
 
-The release contains 240 finalized actor recordings: 40 tasks, both DOM and
-screenshot arms, and three trials. Every final recording has common paired
-completion, both native verifier results, an evidence inventory and completed
-adjudication. The primary evidence and token comparison excludes technical
+The `browser-agent-tasks` dataset contains 240 finalized `w8-core` recordings: 40 tasks, both DOM and
+screenshot arms, and three trials. The `w8-domdiff-bench` pipeline supplies each final recording with common
+paired completion, both native verifier results, an evidence inventory and
+completed adjudication. The primary evidence and token comparison excludes technical
 outcomes and uses the same 38 tasks in every arm and trial.
 
 ## Evaluation stages
@@ -52,7 +52,7 @@ provider supplied a token total.
 ## Results and verification
 
 The [results index](README.md) defines the three reporting cohorts and links the
-[exact summary](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/paired-capture/results/summary.json), [comparison](comparison.md), and
+[exact summary](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/summary.json), [comparison](comparison.md), and
 [category findings](evidence_categories.tsv). The [root report](../README.md)
 follows the study design through the recorded findings and limitations. The
 [evaluation protocol](../docs/evaluation-protocol.md) specifies stage validation,

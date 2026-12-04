@@ -1,11 +1,12 @@
-# Browser tasks
+# browser-agent-tasks
 
-`tasks.jsonl` contains 40 public, read-only browser tasks: 10 each at easy, medium,
-hard and complex difficulty. Each task identifies a `start_url` and a
+The `browser-agent-tasks` dataset accompanies `w8-domdiff-bench` and contains
+40 public, read-only browser tasks: 10 each at easy, medium, hard and complex
+difficulty. Each task identifies a `start_url` and a
 `stopping_condition` describing the required final deliverables.
 
 The catalog and frozen rubrics are hosted on the
-[`paired-capture` dataset branch](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/paired-capture).
+[`browser-agent-tasks` dataset](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks).
 The [runbook](../docs/runbook.md#get-the-benchmark-and-install-python) downloads
 them into the local `data/` directory.
 
@@ -30,9 +31,9 @@ turn cap. The turn ranges below are planning guidance, not measured task lengths
 | Hard | `task_21`–`task_30` | Deep navigation or two to three sites with multiple constraints. | 40–100 |
 | Complex | `task_31`–`task_40` | Several sites, comparing or calculating across many items. | Generally under 150 |
 
-Report changing values as observed during the run and cite the source
-pages used. The actor receives the instruction, stopping condition and constraints
-together. See the [runbook](../docs/runbook.md) for catalog validation, rubric
+Tasks with changing values require observations from the execution and citations
+to the source pages. The browser agent receives the instruction, stopping
+condition and constraints together. See the [runbook](../docs/runbook.md) for catalog validation, rubric
 preparation and recording commands.
 
 ## Storage
@@ -77,16 +78,16 @@ Upload finalized recordings, trajectories, evaluations and aggregation output:
 : "${BENCH_RESULT_DIR:?Set the printed aggregation output directory}"
 hf upload WootzappLab/browser-agent-tasks \
   "recordings/$BENCH_RUN" "recordings/$BENCH_RUN" \
-  --type dataset --revision paired-capture
+  --type dataset
 hf upload WootzappLab/browser-agent-tasks \
   "trajectories/$BENCH_RUN" "trajectories/$BENCH_RUN" \
-  --type dataset --revision paired-capture
+  --type dataset
 hf upload WootzappLab/browser-agent-tasks \
   "evaluations/$BENCH_RUN" "evaluations/$BENCH_RUN" \
-  --type dataset --revision paired-capture
+  --type dataset
 hf upload WootzappLab/browser-agent-tasks \
   "$BENCH_RESULT_DIR" "results/$BENCH_RUN" \
-  --type dataset --revision paired-capture
+  --type dataset
 ```
 
 `web_surfer.log` is part of the recorded action history and remains included.
