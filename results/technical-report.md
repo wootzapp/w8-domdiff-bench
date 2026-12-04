@@ -1,0 +1,274 @@
+# w8-domdiff-bench: Browser Observations, Execution and Evidence
+
+**WootzApp**
+
+`w8-domdiff-bench` compares browser agents that act from compact DOM text or
+viewport screenshots. Its `w8-core` recorder saves both representations of each
+state, and its evaluation pipeline audits the evidence preserved within each
+execution. This report presents the measurement definitions, three-trial results
+and limits of the released `browser-agent-tasks` collection.
+
+The collection has 40 tasks, ten per difficulty, executed in both arms across
+three trials. The primary panel contains the same 38 tasks in every arm and
+trial: 228 recordings and 302 frozen criteria per driving arm per trial. Final
+technical failures are excluded from efficiency and evidence-loss comparisons;
+ordinary unsuccessful and uncertain recordings remain included. Completion is
+reported as a diagnostic, not a ranked endpoint.
+
+## Study design
+
+Both arms use `gemini-3.8-flash`, MEDIUM thinking, a 200-turn cap and a
+10,000-token output limit. The screenshot arm uses HIGH media resolution. The DOM arm targets executable
+`agent-browser` references; the screenshot arm uses normalized coordinates.
+Each attempt has a fresh browser profile, independent memory and its own action
+history. Arm order alternates across tasks and trials.
+
+Each recording receives the same frozen task rubric, common paired completion,
+both native verifiers, evidence inventory and adjudication. The audit compares
+only that recording's screenshots and DOM. Its two directional-loss values are
+reported under the driving arm that produced the trajectory. The
+[datacard](../docs/datacard.md) specifies models, controls and observation
+boundaries; the [evaluation protocol](../docs/evaluation-protocol.md) specifies
+stage validation and eligibility.
+
+DOM-diff associates actions with changes between browser states. DOM-diff
+Optimized, stored as `dom_model.txt`, organizes each captured state into compact
+content, tables, controls and relationships. The
+[representation and benchmark history](../docs/architecture.md#evolution-of-the-representation-and-benchmark)
+traces this development through paired actor execution and evidence auditing.
+
+## Measurement definitions
+
+Let task `t`, trial `r`, driving arm `a` and evidence format `m` identify an
+observation. Both `a` and `m` range over DOM (`D`) and screenshot (`S`), but they
+serve different roles: the driver chooses actions, while the format identifies
+one of that execution's saved representations.
+
+### Comparison cohort
+
+Let `e(t,r,a)` be one when a final recording exists with a nontechnical outcome.
+For an explicitly chosen positive trial count `k`, the matched task set is
+
+```math
+\mathcal P=\{t:e(t,r,a)=1\ \text{for every }r\in\{1,\ldots,k\},\ a\in\{D,S\}\},
+\qquad N_a=|\mathcal P|k.
+```
+
+Here, `k = 3`, `|P| = 38` and `N_a = 114`. The panel excludes `task_27` and
+`task_33` symmetrically across arms and trials. Available nontechnical analysis
+has 234 recordings; requiring both arms within each task/trial gives 116 pairs,
+or 232 recordings. These are separate coverage views, not interchangeable totals.
+
+### Model turns and token scopes
+
+A model turn is one received actor response, including rejected proposals,
+parse failures and termination. Failed transport attempts do not consume turns.
+For recording `i`, let `J_i` be its received responses, `z_j` the reported total
+tokens for response `j`, and `V_i^D` and `V_i^S` the two native verifiers' reported
+token totals, including validation calls.
+
+```math
+M_i=|J_i|,\qquad A_i=\sum_{j\in J_i}z_j,
+```
+
+```math
+T_i^{\mathrm{matching}}=A_i+V_i^{a_i},\qquad
+T_i^{\mathrm{both}}=A_i+V_i^D+V_i^S,\qquad
+T_i^{\mathrm{actor}}=A_i.
+```
+
+Token results appear in this order: actor plus matching verifier, actor plus
+both verifiers, then actor only. Completion, inventory, adjudication, rubric
+preparation and technical-attempt costs are separately accounted overhead.
+
+For responses with known input `p_j` and output `q_j`, tokens per turn use their
+respective known-usage response sets `J_i^p` and `J_i^q`:
+
+```math
+\overline p_i=\frac{\sum_{j\in J_i^p}p_j}{|J_i^p|},\qquad
+\overline q_i=\frac{\sum_{j\in J_i^q}q_j}{|J_i^q|}.
+```
+
+Missing usage remains unknown; an empty known-usage set has no mean. Cached input
+is part of input and reasoning is part of output. Neither is added twice. Native
+provider totals remain authoritative when their component split is incomplete.
+
+### Relative differences and plot scales
+
+For comparable arm totals `X_D` and `X_S`, the DOM reduction and normalized plot
+index are
+
+```math
+R_X=100\frac{X_S-X_D}{X_S},\qquad I_D=100\frac{X_D}{X_S},\qquad I_S=100.
+```
+
+A negative reduction means greater DOM usage. Category means divide a category's
+total by its recording count. Ratio heatmaps show `X_D / X_S` on a
+`log2(X_D / X_S)` colour scale centred on equal usage.
+
+### Directional evidence loss
+
+For criterion `c`, let `I_c` contain its required evidence items. Availability
+`A(t,r,a,c,u,m)` is one when item `u` is supported at the criterion's required
+specificity by format `m`, including the shared task, executed-action history and
+verified URL timeline. Directional loss is
+
+```math
+\ell_{t,r,a,c,S}=\mathbf1\{\exists u\in I_c:
+A(t,r,a,c,u,S)=0\land A(t,r,a,c,u,D)=1\},
+```
+
+```math
+\ell_{t,r,a,c,D}=\mathbf1\{\exists u\in I_c:
+A(t,r,a,c,u,D)=0\land A(t,r,a,c,u,S)=1\}.
+```
+
+For audited criterion observations `C_a` under driver `a`, the count, percentage
+rate and screenshot-minus-DOM gap are
+
+```math
+L_{a,m}=\sum_{(t,r,c)\in C_a}\ell_{t,r,a,c,m},\qquad
+p_{a,m}=100\frac{L_{a,m}}{|C_a|},\qquad
+\Delta_a=p_{a,S}-p_{a,D}.
+```
+
+The gap is in percentage points. Relative DOM loss reduction is
+`100 × (L_a,S − L_a,D) / L_a,S` when the screenshot count is positive and the
+criterion denominators match. Each criterion contributes at most one loss per
+format. Different required items can be lost on each side. Items missing from
+both formats remain undetected by this directional measure.
+
+### Coverage and uncertainty
+
+An audit state is eligible when both formats were captured and no navigation
+occurred during acquisition. A saved empty DOM export counts as present.
+
+```math
+Q_a=100\frac{\sum_{i:a_i=a}\#\{\text{audit-eligible states in }i\}}
+{\sum_{i:a_i=a}\#\{\text{captured states in }i\}}.
+```
+
+Evidence intervals use 20,000 paired bootstrap draws with seed 0. Each draw
+samples tasks with replacement, then trials within each sampled task, retaining
+whole criteria and both formats together. For bootstrap statistic `b`,
+
+```math
+\mathrm{CI}_{95\%}(b)=\left[Q_{0.025}(b^{(1)},\ldots,b^{(20000)}),
+Q_{0.975}(b^{(1)},\ldots,b^{(20000)})\right].
+```
+
+Inclusive percentile bounds hold audit labels fixed. They measure task-and-trial
+variation, not judgment accuracy. Screenshot-driven resamples with zero
+screenshot losses remain in rate and gap intervals; 3,639 such draws are excluded
+only from the undefined relative-reduction calculation.
+
+## Execution efficiency
+
+| Arm | Recordings | Model turns | Actor + matching verifier tokens | Actor + both verifiers tokens | Actor-only tokens |
+|---|---:|---:|---:|---:|---:|
+| DOM | 114 | 2,416 | 43,063,232 | 75,342,700 | 10,440,825 |
+| Screenshot | 114 | 2,823 | 46,672,549 | 84,164,906 | 10,780,367 |
+| DOM reduction | — | 14.42% | 7.73% | 10.48% | 3.15% |
+
+![Matched-panel model turns and token scopes.](../docs/assets/evaluations/comparison_overview.svg)
+
+*Screenshot totals are indexed to 100. Labels show measured totals. Dark red
+identifies DOM and orange identifies screenshots throughout the paired charts.*
+
+Mean turns per recording are 21.19 for DOM and 24.76 for screenshots. Mean actor
+usage per turn is higher for DOM, 4,321.53 versus 3,818.76 tokens. Fewer turns and
+lower mean token use per turn therefore describe different effects. Trial 2 has
+slightly more DOM turns, although the aggregate across trials favours DOM.
+
+## Evidence retention
+
+| Driving arm | Audited criteria | Screenshot loss | DOM loss | Screenshot-minus-DOM gap, 95% interval |
+|---|---:|---:|---:|---:|
+| DOM | 906 | 61 (6.73%) | 29 (3.20%) | −2.24 to 9.11 percentage points |
+| Screenshot | 906 | 4 (0.44%) | 30 (3.31%) | −7.64 to 0.23 percentage points |
+
+![Directional loss rates and paired uncertainty by driving arm.](../docs/assets/evaluations/evidence_loss_intervals.svg)
+
+*Each panel compares formats within that driver's recordings. Whiskers show
+95% task-and-trial intervals with saved audit labels fixed.*
+
+The lower-loss representation reverses between drivers. Pooling drivers gives
+65 screenshot losses and 59 DOM losses among 1,812 criterion observations,
+a relative DOM reduction of 9.23%; this pooled value obscures the reversal.
+Both driver-specific gap intervals include zero. These observations do not
+establish a population-level format ranking or verifier accuracy.
+
+## Results by difficulty
+
+| Difficulty | Recordings per arm | DOM matching-token reduction | DOM turn reduction | Criteria per driver | DOM-driven screenshot / DOM losses | Screenshot-driven screenshot / DOM losses |
+|---|---:|---:|---:|---:|---:|---:|
+| Easy | 30 | −5.78% | 3.51% | 189 | 16 / 0 | 0 / 0 |
+| Medium | 30 | 0.33% | 8.56% | 204 | 15 / 0 | 0 / 0 |
+| Hard | 27 | 8.80% | 16.18% | 264 | 17 / 16 | 0 / 18 |
+| Complex | 27 | 13.25% | 17.88% | 249 | 13 / 13 | 4 / 12 |
+
+![Token means and model turns by task difficulty.](../docs/assets/evaluations/difficulty_tokens_turns.svg)
+
+*Every category uses the same tasks and trial count in both arms. Token panels
+show matching-verifier, both-verifiers and actor-only scopes before model turns.*
+
+Easy DOM recordings use more matching-verifier tokens despite fewer turns.
+Medium matching-token totals are nearly equal; hard and complex tasks show larger
+DOM reductions. Each difficulty shares the same execution cap.
+
+![Evidence loss by difficulty, driver and saved format.](../docs/assets/evaluations/category_evidence_loss.svg)
+
+*Within each category, driver labels identify which agent chose the trajectory;
+colours identify the representation losing criterion-required evidence.*
+
+## Coverage and audit limitations
+
+The matched panel contains 5,236 states and 5,127 audit-eligible states. Its 109
+navigation-flagged states remain available to native verifiers but are outside
+directional-loss decisions. There are no missing-format gaps on this panel.
+
+![Paired-state coverage and navigation exclusions.](../docs/assets/evaluations/capture_coverage.svg)
+
+*The left panel shows eligible shares; the right shows excluded navigation-state
+counts without truncating their scale.*
+
+Category annotations classify 40 of 124 positive criterion/format findings;
+84 remain `Unclassified`. Exact values, rules, explanations and coverage omissions
+appear among the classified findings. These categories describe the missing
+information, not an independent count of browser faults.
+
+![Evidence-loss categories by driving arm and format.](../docs/assets/evaluations/evidence_loss_categories.svg)
+
+*Both formats use the same category vocabulary. Unclassified and zero-count
+categories remain visible; annotation does not alter a saved loss flag.*
+
+One saved finding—run1, DOM arm, task_36, criterion 7—has a positive screenshot-loss
+flag but an explanation stating that loss was not established. The totals retain
+the saved flag; the conflicting explanation limits the automated annotation.
+Inventory and adjudication receive native judgments and can share anchoring
+errors. Independent correctness labels and complete blinded review are not
+established by these results.
+
+Sequential capture, viewport selection, compact text projection and screenshot
+resolution affect coverage. PDFs can supply a valid empty DOM observation while
+the screenshot preserves visible content. Zero directional loss does not imply
+complete evidence, and lower usage does not imply higher answer accuracy.
+Actor response usage is complete on the matched panel; some native totals have
+incomplete input/output billing splits. Token totals and exact monetary costs
+therefore have different coverage.
+
+## Reproduction and artifacts
+
+The [results index](README.md) links the numerical tables, full summary and
+figures. The [`browser-agent-tasks` dataset](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks)
+contains all 240 final recordings and evaluations, including the six technical
+outcomes outside the comparison cohorts. Both native verifiers still run on
+each recording; matching-verifier accounting changes only which usage enters
+the arm comparison.
+
+The [runbook](../docs/runbook.md#compare-recorded-runs) gives the offline
+aggregation command. It reads saved ledgers and judgments without generation
+calls. The [evaluation protocol](../docs/evaluation-protocol.md#measurements)
+defines accounting and exclusions; the [datacard](../docs/datacard.md) is the
+configuration reference. References and related work are in the
+[project study](../README.md#2-related-work).

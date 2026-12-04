@@ -365,6 +365,9 @@ total browser-task wall time. Action durations and settling/capture work are
 separate. Capture phases are sequential, so their durations and navigation flags
 matter when interpreting the paired evidence.
 
+The [technical report](../results/technical-report.md#measurement-definitions)
+gives the equations for these measurements and their use in the reported study.
+
 ## Denominators and coverage
 
 Technical outcomes, actor-reported status and completion grades are separate.

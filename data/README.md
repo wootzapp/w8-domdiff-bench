@@ -46,7 +46,8 @@ preparation and recording commands.
 | `trajectories/runN/<arm>/<task>/` | Paired verifier inputs and source hashes for that recording. |
 | `evaluations/runN/<arm>/<task>/` | Shared completion, profile-specific native results, audit and call receipts. |
 | `results/runN/` | Aggregated summaries, pairs, per-task metrics and report. |
-| `results/comparison/` | Combined trials, comparison cohorts and evidence-loss categories. |
+| `results/technical-report.md` | Measurement definitions, figures and findings. |
+| `results/comparison/` | Combined machine-readable trial metrics, cohorts and evidence-loss categories. |
 | `manifests/` | Verifier package integrity records. |
 
 Each `runN` contains one trial of the selected tasks in both arms. Formats are

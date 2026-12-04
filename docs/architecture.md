@@ -13,6 +13,29 @@ A task's two arms use separate browser profiles, memory and trajectories. Their
 permitted differences are defined in the
 [datacard](datacard.md#observation-modes).
 
+## Evolution of the representation and benchmark
+
+The representation began with detailed structured DOM capture. DOM-diff associated
+an action with changes between its pre-action and post-action snapshots.
+DOM-model, also called **DOM-diff Optimized**, organizes a captured state into
+compact sections that can be inspected independently. Browser-native selection
+and grouping operate on that captured snapshot, retaining nested text,
+relationships, control state and viewport context within the capture limits.
+
+| Stage | Development | Role in the benchmark |
+|---|---|---|
+| Detailed DOM and DOM-diff | Structured text, attributes, relationships and geometry, with pre/post-action state comparisons. | Connects browser actions to changes in page content and controls. |
+| DOM-model / DOM-diff Optimized | Compact per-state sections for content, tables, media, controls, relationships and scroll context. | Supplies a self-contained text observation without reconstructing a sequence of diffs. |
+| Browser capture | Browser-native snapshot processing, visible paragraph text, exact target identity, document readiness and bounded crash recovery in `w8-core`. | Preserves captured-state identity and records observation boundaries and technical outcomes. |
+| Paired execution | Independent DOM/reference and screenshot/coordinate actors, private capture of both formats, fresh profiles, alternating order and configurable trials. | Compares execution work while retaining paired evidence within each trajectory. |
+| Evaluation and accounting | Frozen rubrics, native judge profiles, within-run loss audits, response-based turns and matching-verifier token accounting. | Separates execution efficiency, source availability, verifier interpretation and evaluation overhead. |
+
+Gemini models support browser action generation, rubric preparation, native
+verification and evidence auditing. These stages describe the framework's
+capabilities; the measured results are not an ablation of each development.
+The [technical report](../results/technical-report.md) presents the study and
+measurement formulas; this guide describes the system components.
+
 ## Terminology
 
 | Term | Meaning |
@@ -77,6 +100,11 @@ flowchart TD
     L --> M[Save inventory and update ledger]
     M -->|All actors finished| N[Final adjudication]
     N --> O[Compare results]
+    classDef default fill:#faf8f5,stroke:#8c8c8c,color:#262626;
+    classDef actor fill:#f9e3e7,stroke:#aa243b,color:#262626;
+    classDef capture fill:#fff0df,stroke:#f28e2b,color:#262626;
+    class E,F,G actor;
+    class C,D,H,I capture;
 ```
 
 Each `recordings/runN/` folder contains one trial's catalog snapshot and ledger,

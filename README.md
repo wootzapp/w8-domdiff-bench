@@ -1,4 +1,4 @@
-# Evidence Gaps in Browser-Agent Evaluation: A Paired Study of Screenshots and DOM
+# Browser-Agent Efficiency and Evidence Retention: DOM and Screenshots
 
 **WootzApp**
 
@@ -12,6 +12,7 @@
 - [5. Dataset and Experimental Setup](#5-dataset-and-experimental-setup)
 - [6. Results](#6-results)
 - [7. Discussion](#7-discussion)
+- [Representation and Benchmark Development](#74-representation-and-benchmark-development)
 - [8. Limitations](#8-limitations)
 - [9. Conclusion](#9-conclusion)
 - [Data and Code Availability](#data-and-code-availability)
@@ -114,8 +115,9 @@ flowchart TD
     C -.-> P["Separate paired-completion grades<br/>Diagnostic only"]
     D -.-> P
     K -.-> P
-    classDef dom fill:#e8f3fb,stroke:#287bb7,color:#172b3a;
-    classDef screen fill:#fff0df,stroke:#e88a23,color:#382516;
+    classDef default fill:#faf8f5,stroke:#8c8c8c,color:#262626;
+    classDef dom fill:#f9e3e7,stroke:#aa243b,color:#262626;
+    classDef screen fill:#fff0df,stroke:#f28e2b,color:#262626;
     class A,C,E,G,Q dom;
     class B,D,F,H,R screen;
 ```
@@ -294,7 +296,7 @@ execution work under this shared budget.
 | Hard | 27 | 8.80% fewer | 16.18% fewer |
 | Complex | 27 | 13.25% fewer | 17.88% fewer |
 
-*Table 3. Differences use screenshot totals as denominator. Matching verification means DOM verification in the DOM arm and screenshot verification in the screenshot arm. Full category totals and both secondary token scopes are in the [category comparison](results/comparison.md#difficulty-on-the-matched-panel).*
+*Table 3. Differences use screenshot totals as denominator. Matching verification means DOM verification in the DOM arm and screenshot verification in the screenshot arm. Full category totals and both secondary token scopes are in the [technical report](results/technical-report.md#results-by-difficulty).*
 
 Easy tasks use more actor-plus-matching-verifier tokens in the DOM arm despite
 slightly fewer turns. Medium totals for that scope are nearly equal, while hard
@@ -376,16 +378,25 @@ Evidence availability can be inspected separately from verifier interpretation. 
 
 Fresh profiles, explicit target identity and durable usage receipts also make execution comparisons inspectable. Matched task sets distinguish changes in work from differences in which tasks survived a technical exclusion. Excluded technical usage remains available for full operational accounting.
 
-### 7.4 Framework Development
+### 7.4 Representation and Benchmark Development
 
-`w8-domdiff-bench` uses Gemini models for browser action generation, rubric preparation, verification and evidence auditing.
+The capture pipeline progressed from detailed DOM snapshots to DOM-diff and then
+DOM-model, the **DOM-diff Optimized** representation stored in `dom_model.txt`.
+The benchmark combines this representation with independent browser actors and
+paired source evaluation. Gemini models perform browser actions, rubric
+preparation, verification and evidence auditing.
 
-| Area | Development | Contribution |
+| Stage | Development | Role in the benchmark |
 |---|---|---|
-| Browser recording | `w8-core` structured capture, DOM/reference and screenshot/coordinate actors, paired states, exact target identity, document readiness and bounded recovery. | Preserves observation isolation and browser-state provenance. |
-| Evaluation | Frozen criteria, separate native profiles, within-recording auditing and effective-settings guards. | Binds each judgment to its evidence and common controls. |
-| Accounting | Received-response turns, matching-verifier token comparisons, component coverage and separate judge streams. | Distinguishes arm usage from full evaluation overhead. |
-| Reproducibility | Trial ledgers, fresh-browser provenance, source fingerprints and portable offline aggregation. | Supports inspection and recomputation from the released artifacts. |
+| Detailed DOM and DOM-diff | Structured text, attributes, relationships and geometry, with pre/post-action state comparisons. | Connects browser actions to changes in page content and controls. |
+| DOM-model / DOM-diff Optimized | Compact per-state sections for content, tables, media, controls, relationships and scroll context. | Supplies a self-contained text observation without reconstructing a sequence of diffs. |
+| Browser capture | Browser-native snapshot processing, visible paragraph text, exact target identity, document readiness and bounded crash recovery in `w8-core`. | Preserves captured-state identity and records observation boundaries and technical outcomes. |
+| Paired execution | Independent DOM/reference and screenshot/coordinate actors, private capture of both formats, fresh profiles, alternating order and configurable trials. | Compares execution work while retaining paired evidence within each trajectory. |
+| Evaluation and accounting | Frozen rubrics, native judge profiles, within-run loss audits, response-based turns and matching-verifier token accounting. | Separates execution efficiency, source availability, verifier interpretation and evaluation overhead. |
+
+The [architecture history](docs/architecture.md#evolution-of-the-representation-and-benchmark)
+describes the representation's progression. The study measures the complete
+configuration rather than attributing a separate performance gain to each stage.
 
 ## 8. Limitations
 
@@ -413,7 +424,8 @@ The [`w8-domdiff-bench` repository](https://github.com/wootzapp/w8-domdiff-bench
 
 | Documentation | Purpose |
 |---|---|
-| [Architecture](docs/architecture.md) | Components, execution flow and terminology. |
+| [Architecture](docs/architecture.md) | Representation history, components, execution flow and terminology. |
+| [Technical report](results/technical-report.md) | Measurement formulas, figures, results and limitations. |
 | [Datacard](docs/datacard.md) | Shared settings, observation differences, models and scope. |
 | [Task catalog](data/README.md) | Task schema, difficulty and storage. |
 | [Runbook](docs/runbook.md) | Setup, browser build, recording, evaluation and reporting commands. |
@@ -446,19 +458,74 @@ Zhou, Shuyan, Frank F. Xu, Hao Zhu, Xuhui Zhou, Robert Lo, Abishek Sridhar, Xian
 
 ## Appendix A. Formal Definitions and Equations
 
-For task `t`, trial `r`, driving arm `a` and frozen criterion `c`, let `I_c` contain its required evidence items. For saved format `m` in `{S,D}`, `A(t,r,a,c,i,m)` is one when item `i` is available at the criterion's required specificity, including the shared task inputs, executed history and verified URL timeline. Directional loss is:
+For task `t`, trial `r`, driving arm `a` and frozen criterion `c`, let `I_c`
+contain its required evidence items. Availability `A(t,r,a,c,u,m)` is one when
+item `u` is supported at the criterion's required specificity by saved format
+`m`, including the shared task, executed history and verified URL timeline.
+Driver `a` and format `m` each range over DOM (`D`) and screenshot (`S`).
 
 ```math
-\ell_{t,r,a,c,S}=\mathbf{1}\{\exists i\in I_c:A(t,r,a,c,i,S)=0\land A(t,r,a,c,i,D)=1\},
-\qquad
-\ell_{t,r,a,c,D}=\mathbf{1}\{\exists i\in I_c:A(t,r,a,c,i,D)=0\land A(t,r,a,c,i,S)=1\}.
+\ell_{t,r,a,c,S}=\mathbf1\{\exists u\in I_c:
+A(t,r,a,c,u,S)=0\land A(t,r,a,c,u,D)=1\},
 ```
 
-For eligible criterion set `C_a`, the recorded loss rate is `sum(loss flags) / |C_a|`. Its denominator is reported for every driver and cohort. The paired format gap is `100 × (rate_S − rate_D)` percentage points. Relative DOM loss reduction is `(count_S − count_D) / count_S` only when counts use the same criterion denominator and `count_S > 0`; a negative value means more DOM loss.
+```math
+\ell_{t,r,a,c,D}=\mathbf1\{\exists u\in I_c:
+A(t,r,a,c,u,D)=0\land A(t,r,a,c,u,S)=1\}.
+```
 
-For actor response `j`, input `p_j` and output `q_j` give total `p_j + q_j`. Reasoning is included in `q_j`, and cached input is included in `p_j`. Tokens per turn are `sum(p_j)/known_input_calls` and `sum(q_j)/known_output_calls`, with coverage and unknown calls retained. Judge calls never enter the actor-turn denominator.
+For audited criterion observations `C_a` under driver `a`, the count, percentage
+rate and screenshot-minus-DOM gap are
 
-For comparable arm totals `D` and `S`, DOM reduction is `100 × (S − D)/S`. This uses the screenshot total as the reference; the percentage by which screenshots exceed DOM instead uses `D` as denominator and is a different number.
+```math
+L_{a,m}=\sum_{(t,r,c)\in C_a}\ell_{t,r,a,c,m},\qquad
+p_{a,m}=100\frac{L_{a,m}}{|C_a|},\qquad
+\Delta_a=p_{a,S}-p_{a,D}.
+```
+
+The gap is in percentage points. For equal criterion denominators and a positive
+screenshot count, relative DOM loss reduction is
+
+```math
+R_a^{\mathrm{loss}}=100\frac{L_{a,S}-L_{a,D}}{L_{a,S}}.
+```
+
+For recording `i`, let `J_i` be its received actor responses, `z_j` the reported
+response-token total, and `V_i^D` and `V_i^S` the two native verifier totals.
+Failed transport attempts remain outside the turn count.
+
+```math
+M_i=|J_i|,\qquad A_i=\sum_{j\in J_i}z_j,
+```
+
+```math
+T_i^{\mathrm{matching}}=A_i+V_i^{a_i},\qquad
+T_i^{\mathrm{both}}=A_i+V_i^D+V_i^S,\qquad
+T_i^{\mathrm{actor}}=A_i.
+```
+
+Input `p_j` and output `q_j` per-turn means use their respective known-usage
+response sets. Empty known-usage sets have no mean. Cached input is included in
+input; reasoning is included in output.
+
+```math
+\overline p_i=\frac{\sum_{j\in J_i^p}p_j}{|J_i^p|},\qquad
+\overline q_i=\frac{\sum_{j\in J_i^q}q_j}{|J_i^q|}.
+```
+
+For comparable arm totals `X_D` and `X_S`, relative DOM reduction and the figure's
+screenshot-normalized index are
+
+```math
+R_X=100\frac{X_S-X_D}{X_S},\qquad
+I_D=100\frac{X_D}{X_S},\qquad I_S=100.
+```
+
+Category means divide a category's total by its recording count. Ratio figures
+show `X_D / X_S` on a `log2(X_D / X_S)` colour scale. The
+[technical report](results/technical-report.md#measurement-definitions) defines
+matched-cohort membership, coverage and bootstrap intervals alongside these
+measurements.
 
 ## Appendix B. Recording and Verifier Implementation Details
 
@@ -558,7 +625,7 @@ Saved audits under `evaluations/runN/<arm>/<task>/primary/evidence_audit.json` r
 
 ### E.4 Reference Results
 
-The [results index](results/README.md), [comparison](results/comparison.md) and [evaluation notes](results/EVALUATIONS.md) describe the saved measurements and interpretation. The published dataset contains the underlying raw, prepared and evaluated evidence. Rates are stored as fractions and rendered as percentages; calculations use unrounded counts.
+The [technical report](results/technical-report.md) presents the method, formulas, measured results and limitations. The [results index](results/README.md) links its figures and numerical artifacts. The published dataset contains the underlying raw, prepared and evaluated evidence. Rates are stored as fractions and rendered as percentages; calculations use unrounded counts.
 
 ### E.5 Source Records
 
