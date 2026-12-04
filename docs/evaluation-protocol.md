@@ -217,13 +217,14 @@ Paired completion, native rubric/process scores, native outcome judgments and
 pass@k are separate diagnostics; they do not rank the arms or select records
 for the comparison cohort.
 
-[Evidence categories](evidence-categories.md) annotate each accepted source gap
-from its decisive evidence and citations. The vocabulary is open; annotations
-are bound to the recording, profile, criterion, representation and finding hash.
+[Evidence categories](evidence-categories.md) define the counted types identically
+for both formats. Annotations are bound to the recording, profile, criterion,
+representation and finding hash through the source audit's decisive evidence and citations.
 Comparison reports category counts separately by driving arm and lost format
 for each comparison cohort.
 Unannotated findings remain `Unclassified` and keep their loss flags and
-denominators. Category review does not change audit judgments or make model calls.
+denominators. Source judgments remain intact; annotations select counted findings without model calls.
+All audited frozen criteria remain in the rate denominators.
 
 
 Each final actor recording in each trial receives both auxiliary verifiers and
@@ -294,6 +295,7 @@ separately.
 | Action attempts | Accepted executable actions delivered to the browser, including execution errors. Rejections and termination execute no browser action. | Manifest `steps`, state `action.json`, trajectory. |
 | Captured states | Committed active observations. Normally N actions produce N+1 states; capture errors can leave an incomplete transition. | Manifest `states`, `trajectory_export`. |
 | Completion diagnostic | Independent rubric verdict, separate from actor claims and technical status; not a comparative ranking metric. | `completion.json`. |
+| Evidence loss | Counted criterion-required support absent from one format and preserved by the other within the same recording. Source flags and category annotations define the counted indicator; all audited frozen criteria remain in the denominator. | Audit source flags, task `evidence_categories.tsv`, comparison summary. |
 | Transport attempts | Each actor generation HTTP attempt, its duration, status and reported usage, separately from received responses. Input-preflight attempts are recorded separately and are not model turns. | Per-turn `metadata.json`; raw failed response and parser receipts. |
 | Technical attempt cost | All technical-attempt costs retained separately from nontechnical comparison metrics. | Ledger `attempts`, `technical_attempts`, `cost_streams["technical_attempts:actor"]`. |
 | Tokens | Actor plus its matching native verifier, retaining component coverage. | Per-run `arm_token_usage`; cohort `comparison_token_totals.actor_plus_matching_verifier`. |

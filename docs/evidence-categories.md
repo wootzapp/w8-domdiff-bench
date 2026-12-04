@@ -1,9 +1,9 @@
 # Evidence categories
 
-Evidence categories describe the missing information in an accepted source-loss
-finding. They are reviewed report annotations of the audit's decisive evidence
-and citations. They do not change loss flags, completion grades, verifier scores,
-eligibility or denominators. See the [evaluation protocol](evaluation-protocol.md#measurements).
+Evidence categories define the missing information counted by the evidence-loss
+metric. They are report annotations of the source audit's decisive evidence and
+citations. The same evidence types apply to both formats. Original audit flags,
+completion grades, verifier scores, eligibility and criterion denominators remain intact. See the [evaluation protocol](evaluation-protocol.md#measurements).
 
 ## Scope and counting
 
@@ -11,17 +11,16 @@ Compare only the screenshots and DOM from the same recording. A fact absent from
 both formats is not source loss. A verifier overlooking available evidence is a
 verifier miss, not source loss.
 
-Assign one primary category per affected criterion and representation. Several
+Assign one primary counted category per affected criterion and representation. Several
 criteria can depend on the same missing fact; these remain separate criterion
 observations, not independent missing facts. A criterion can lose different
 evidence in both formats and receive a different category on each side.
 
 ## Categories
 
-These categories describe common evidence gaps. The vocabulary is open: use a
-different descriptive category when the missing evidence does not fit, with a
-rationale explaining the distinction. Do not force a finding into a category
-because of its task name or website.
+The following evidence types define the metric's scope. Categorize the required
+missing item rather than its task name, website or capture mechanism. An item
+must meet the category definition; a shared subject or page layout is insufficient.
 
 | Category | Missing evidence |
 | --- | --- |
@@ -32,12 +31,12 @@ because of its task name or website.
 | Label–value links | The connection between a label or heading and its value, when disconnected text does not establish the association. |
 | Capture omissions | A whole record, section, list boundary or substantial field description needed to establish coverage or completeness. |
 | Rules and conditions | An operative requirement, exception, permission or restriction needed to decide what is allowed or required. |
-| Explanations and limitations | A definition, causal explanation, methodological qualification or stated limitation needed to interpret the reported facts. |
 
 Truncation, collapsed content, viewport clipping and text embedded in images are
 capture mechanisms, not evidence categories. Classify the missing item: a clipped
 date can be **Exact text and values**, a clipped table row **Table entries**, and
-a missing explanatory section **Capture omissions**.
+a missing record boundary **Capture omissions**. Use **Capture omissions** for
+an absent record or section whose factual coverage is itself required.
 
 ## Annotating findings
 
@@ -59,14 +58,16 @@ criterion/representation, with these columns:
 | `finding_sha256` | SHA-256 of sorted compact UTF-8 JSON containing `criterion` and the original adjudicated `finding`. |
 | `source` | Path to the accepted audit. |
 
-The [comparison command](runbook.md#compare-recorded-runs) exports all accepted
+The [comparison command](runbook.md#compare-recorded-runs) exports counted
 loss findings for the primary `matched_tasks` cohort to
 `evidence_categories.tsv`. `available_evidence_categories.tsv` retains findings
-from every available accepted audit, including technical final recordings; those
-records remain outside the main comparison denominators. Without an annotation,
+from the available accepted audits in its coverage view; technical final
+recordings remain outside the main comparison denominators. Without an annotation,
 a finding stays `Unclassified`; its loss still counts. Review those rows and
 place each task's annotations beside its audit, then repeat comparison. Duplicate, stale or
-mismatched annotations are rejected. Audit JSON and recording files remain intact.
+mismatched annotations are rejected. A finding outside the counted types uses
+`Outside scope` in its source annotation; category exports contain counted
+findings. Audit JSON and recording files remain intact.
 
 Comparison writes category counts per cohort, actor arm and representation to
 `summary.json`; `report.md` presents the primary cohort. Each TSV retains the

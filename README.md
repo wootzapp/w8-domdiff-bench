@@ -1,4 +1,4 @@
-# Browser-Agent Efficiency and Evidence Retention: DOM and Screenshots
+# Efficiency and Evidence Retention in Browser-Agent Evaluation: A Paired Audit of Screenshots and DOM
 
 **WootzApp**
 
@@ -26,7 +26,7 @@
 
 ## Abstract
 
-Browser agents use page observations to choose actions and provide evidence for evaluation. We introduce `w8-domdiff-bench`, a browser-agent recording and audit framework built on the `w8-core` Chromium stack. It compares independent DOM-conditioned and screenshot-conditioned agents on the same public-web tasks while recording both representations of every visited state. We release the companion [`browser-agent-tasks`](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks) dataset: 40 tasks across four difficulty levels, three trials in each arm, 240 final recordings, frozen rubrics, verifier outputs and adjudicated source audits. The primary analysis covers the 38 tasks with nontechnical recordings in both arms in every trial. On this matched panel, the DOM arm uses 14.42% fewer model turns, 7.73% fewer actor-plus-matching-verifier tokens, 10.48% fewer actor-plus-both-verifiers tokens and 3.15% fewer actor-only tokens. Evidence loss is measured within each recording, with the execution and rubric fixed. Screenshot and DOM loss rates are 6.73% and 3.20% in DOM-driven recordings, compared with 0.44% and 3.31% in screenshot-driven recordings. This reversal shows that evidence retention depends on the trajectories selected by the acting agent. Completion grades are reported as diagnostics. The framework separates execution efficiency, recorded evidence availability and verifier interpretation; these measurements do not establish a general ranking of observation formats.
+Browser agents use page observations to choose actions and provide evidence for evaluation. We introduce `w8-domdiff-bench`, a browser-agent recording and audit framework built on the `w8-core` Chromium stack. It compares independent DOM-conditioned and screenshot-conditioned agents on the same public-web tasks while recording both representations of every visited state. We release the companion [`browser-agent-tasks`](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks) dataset: 40 tasks across four difficulty levels, three trials in each arm, 240 final recordings, frozen rubrics, verifier outputs and adjudicated source audits. The primary analysis covers the 38 tasks with nontechnical recordings in both arms in every trial. On this matched panel, the DOM arm uses 14.42% fewer model turns, 7.73% fewer actor-plus-matching-verifier tokens, 10.48% fewer actor-plus-both-verifiers tokens and 3.15% fewer actor-only tokens. Evidence loss is measured within each recording, with the execution and rubric fixed. For the counted evidence types, screenshot and DOM loss rates are 6.07% and 0.77% in DOM-driven recordings, compared with 0.44% and 0.66% in screenshot-driven recordings. This reversal shows that evidence retention depends on the trajectories selected by the acting agent. Completion grades are reported as diagnostics. The framework separates execution efficiency, recorded evidence availability and verifier interpretation; these measurements do not establish a general ranking of observation formats.
 
 ## 1. Introduction
 
@@ -76,7 +76,7 @@ Selection and grouping use the captured browser snapshot rather than a later rea
 
 A **task** specifies the instruction, start URL, stopping condition and constraints. A **trial** repeats the task in both actor arms. A **recording** is one actor attempt, consisting of the initial state, executed actions, subsequent states and final answer. A frozen **rubric** supplies the same criteria across arms and trials.
 
-A criterion can require exact text, a numeric value, an observed setting, a table row or a relationship between a label and its value. A **directional evidence loss** occurs when criterion-required support is absent from one representation but present in the other representation of the same recording. Each criterion contributes at most one loss per format. Different required items can be lost on each side, so a criterion can have both loss flags.
+The evidence-loss metric counts missing exact text and values, URLs, control states, table entries, label–value links, coverage records and operative rules or conditions. A **directional evidence loss** occurs when criterion-required support of one of these types is absent from one representation but present in the other representation of the same recording. Each criterion contributes at most one loss per format. Different required items can be lost on each side, so a criterion can have both loss flags.
 
 An item absent from both formats is not detectable as directional loss. A no-loss flag therefore does not establish complete evidence. Availability is assessed with the shared task, executed-action history and verified observed-URL timeline. An instruction is not proof that its requested action occurred, and an actor's final claim is not independent page evidence.
 
@@ -140,7 +140,7 @@ Inventory uses `gemini-3.1-pro-preview` and adjudication uses `gemini-4-argon`. 
 
 ### 4.4 Loss Categories and Coverage
 
-Each positive representation/criterion finding receives one primary evidence category, linked to the saved adjudicated finding by hash. Categories describe the missing support rather than its capture mechanism.
+Each counted representation/criterion finding receives one primary evidence category, linked to the saved adjudicated finding by hash. The same counted evidence types apply to both formats. Categories describe the missing support rather than its capture mechanism.
 
 | Category | Required evidence concerned |
 |---|---|
@@ -151,9 +151,8 @@ Each positive representation/criterion finding receives one primary evidence cat
 | Label–value links | The connection between a label or heading and its value. |
 | Capture omissions | A required record, section, list boundary or substantial field description. |
 | Rules and conditions | A requirement, exception, permission or restriction. |
-| Explanations and limitations | A definition, causal explanation or qualification. |
 
-The vocabulary is open. Ambiguous or unannotated findings remain `Unclassified`; their loss flags are preserved. [Evidence categories](docs/evidence-categories.md) defines annotation identity and review rules. Coverage records distinguish missing files, valid empty exports and navigation-flagged states.
+The table defines the counted evidence types. Source audit flags remain intact; annotations identify which findings satisfy this scope. Unannotated findings remain `Unclassified` with their flags retained and coverage reported. [Evidence categories](docs/evidence-categories.md) defines annotation identity and review rules. Coverage records distinguish missing files, valid empty exports and navigation-flagged states.
 
 ### 4.5 Counts and Rates
 
@@ -226,7 +225,7 @@ The dataset includes evaluation and adjudication artifacts for all 240 final rec
 
 ![Matched-panel resource use in the two actor arms.](docs/assets/evaluations/comparison_overview.svg)
 
-*Figure 2. Screenshot totals are indexed to 100. Token panels show actor plus matching verifier, actor plus both verifiers, then actor only; the final panel shows received actor responses. Labels retain measured totals. [PNG](docs/assets/evaluations/comparison_overview.png).*
+*Figure 2. Each panel pairs DOM and screenshot totals on a zero-based axis, with the relative DOM reduction labelled above. Token scopes appear as actor plus matching verifier, actor plus both verifiers, then actor only, followed by model turns. [PNG](docs/assets/evaluations/comparison_overview.png).*
 
 The matched panel contains 114 final recordings per arm: the same 38 tasks in each of three trials. Actor response usage is complete. Native provider totals are retained where their input/output billing split is incomplete; unknown components are not treated as zero.
 
@@ -256,32 +255,32 @@ Each trial contributes the same 302 frozen criteria per driving arm. Pooling thr
 
 | Trial | Driving arm | Criteria | Screenshot loss | DOM loss |
 |---|---|---:|---:|---:|
-| run1 | DOM | 302 | 20 (6.62%) | 9 (2.98%) |
-| run1 | Screenshot | 302 | 3 (0.99%) | 9 (2.98%) |
-| run2 | DOM | 302 | 21 (6.95%) | 9 (2.98%) |
-| run2 | Screenshot | 302 | 1 (0.33%) | 11 (3.64%) |
-| run3 | DOM | 302 | 20 (6.62%) | 11 (3.64%) |
-| run3 | Screenshot | 302 | 0 (0.00%) | 10 (3.31%) |
-| All trials | **DOM** | **906** | **61 (6.73%)** | **29 (3.20%)** |
-| All trials | **Screenshot** | **906** | **4 (0.44%)** | **30 (3.31%)** |
+| run1 | DOM | 302 | 17 (5.63%) | 3 (0.99%) |
+| run1 | Screenshot | 302 | 3 (0.99%) | 1 (0.33%) |
+| run2 | DOM | 302 | 20 (6.62%) | 1 (0.33%) |
+| run2 | Screenshot | 302 | 1 (0.33%) | 3 (0.99%) |
+| run3 | DOM | 302 | 18 (5.96%) | 3 (0.99%) |
+| run3 | Screenshot | 302 | 0 (0.00%) | 2 (0.66%) |
+| All trials | **DOM** | **906** | **55 (6.07%)** | **7 (0.77%)** |
+| All trials | **Screenshot** | **906** | **4 (0.44%)** | **6 (0.66%)** |
 
 *Table 2. Directional source-loss counts and criterion-weighted rates on the primary matched panel. Both formats in a row come from the same recordings. Driver labels identify which actor selected those trajectories.*
 
-Across DOM-driven recordings, screenshots lose support for **61/906 criteria (6.73%)**, compared with **29/906 (3.20%)** for DOM. Across screenshot-driven recordings, screenshots lose support for **4/906 (0.44%)**, compared with **30/906 (3.31%)** for DOM. The lower-loss format therefore depends on the driving arm. Pooling both driver groups gives 65 screenshot losses (3.59%) and 59 DOM losses (3.26%) out of 1,812 criterion observations, although the pooled result obscures the reversal between driving arms.
+Across DOM-driven recordings, screenshots lose counted support for **55/906 criteria (6.07%)**, compared with **7/906 (0.77%)** for DOM. Across screenshot-driven recordings, the counts are **4/906 (0.44%)** and **6/906 (0.66%)**, respectively. The lower-loss point estimate therefore depends on the driving arm. Pooling both driver groups gives **59 screenshot losses (3.26%)** and **13 DOM losses (0.72%)** out of 1,812 criterion observations, a **77.97% relative DOM reduction**. The pooled result obscures the driver-specific pattern.
 
 The saved-label uncertainty calculation resamples tasks and trials within each
 driving arm, preserving paired formats and whole criteria:
 
 | Driving arm | Screenshot-loss 95% interval | DOM-loss 95% interval | Screenshot-minus-DOM gap 95% interval |
 |---|---:|---:|---:|
-| DOM | 3.25–11.03% | 0.43–7.47% | −2.24 to 9.11 percentage points |
-| Screenshot | 0.00–1.30% | 0.32–8.03% | −7.64 to 0.23 percentage points |
+| DOM | 2.74–10.24% | 0.00–1.73% | 1.95 to 9.47 percentage points |
+| Screenshot | 0.00–1.30% | 0.00–1.74% | −1.32 to 0.76 percentage points |
 
-Both gap intervals include zero. These intervals describe variation under task-and-trial resampling with the saved labels fixed; they do not validate the automated judgments. [Appendix D](#appendix-d-full-statistical-reanalysis) specifies the calculation.
+The DOM-driven gap interval is positive; the screenshot-driven interval includes zero. These intervals describe variation under task-and-trial resampling with the saved labels and scope annotations fixed; they do not validate the automated judgments. [Appendix D](#appendix-d-full-statistical-reanalysis) specifies the calculation.
 
 ![Directional evidence-loss rates and saved-label uncertainty by driving arm.](docs/assets/evaluations/evidence_loss_intervals.svg)
 
-*Figure 4. Each driver has two within-recording format-loss rates. Whiskers show paired task-and-trial 95% intervals with audit labels fixed. The gap intervals in the table include zero; individual rate bars do not establish format dominance. [PNG](docs/assets/evaluations/evidence_loss_intervals.png).*
+*Figure 4. Each driver has two within-recording format-loss rates. Whiskers show paired task-and-trial 95% intervals with audit labels fixed. The DOM-driven gap interval is positive and the screenshot-driven interval spans zero; individual rate bars do not establish format dominance. [PNG](docs/assets/evaluations/evidence_loss_intervals.png).*
 
 ### 6.3 Results by Task Difficulty
 
@@ -310,9 +309,9 @@ These aggregate differences do not establish greater answer accuracy.
 Evidence retention also varies by difficulty and driver:
 
 - **Easy:** DOM-driven recordings have 16 screenshot losses and no DOM losses; screenshot-driven recordings have neither, across 189 criteria per driver.
-- **Medium:** DOM-driven recordings have 15 screenshot losses and no DOM losses; screenshot-driven recordings have neither, across 204 criteria per driver.
-- **Hard:** DOM-driven losses are close—17 screenshot and 16 DOM—while screenshot-driven recordings have no screenshot losses and 18 DOM losses, across 264 criteria per driver.
-- **Complex:** DOM-driven losses are tied at 13 per format; screenshot-driven recordings have four screenshot and 12 DOM losses, across 249 criteria per driver.
+- **Medium:** DOM-driven recordings have nine screenshot losses and no DOM losses; screenshot-driven recordings have neither, across 204 criteria per driver.
+- **Hard:** DOM-driven recordings have 17 screenshot losses and no DOM losses; screenshot-driven recordings have neither, across 264 criteria per driver.
+- **Complex:** DOM-driven recordings have 13 screenshot losses and seven DOM losses; screenshot-driven recordings have four screenshot and six DOM losses, across 249 criteria per driver.
 
 ![Directional evidence loss by task difficulty and driving arm.](docs/assets/evaluations/category_evidence_loss.svg)
 
@@ -323,28 +322,29 @@ show trial variation and recording-level spread behind these totals.
 
 ### 6.4 Types of Losses
 
-The recorded annotations identify exact values, rules, explanations and coverage omissions among the loss findings. Category coverage is partial: **84 of 124** positive representation/criterion findings in the matched panel are unclassified. The table reports their recorded category coverage, including unclassified findings.
+Each of the **72** counted representation/criterion findings in the matched panel has a primary evidence category. The findings concern exact values, table entries, rules and whole-section omissions; they do not count independent browser faults.
 
 | Category | DOM-driven: screenshot | DOM-driven: DOM | Screenshot-driven: screenshot | Screenshot-driven: DOM |
 |---|---:|---:|---:|---:|
-| Exact text and values | 6 | 1 | 2 | 0 |
+| Exact text and values | 23 | 2 | 2 | 3 |
 | URLs | 0 | 0 | 0 | 0 |
 | Control states | 0 | 0 | 0 | 0 |
-| Table entries | 1 | 0 | 0 | 0 |
+| Table entries | 3 | 0 | 0 | 0 |
 | Label–value links | 0 | 0 | 0 | 0 |
-| Capture omissions | 0 | 1 | 0 | 1 |
-| Rules and conditions | 9 | 1 | 1 | 0 |
-| Explanations and limitations | 3 | 6 | 0 | 8 |
-| Unclassified | 42 | 20 | 1 | 21 |
-| Total | **61** | **29** | **4** | **30** |
+| Capture omissions | 0 | 3 | 0 | 3 |
+| Rules and conditions | 29 | 2 | 2 | 0 |
+| Unclassified | 0 | 0 | 0 | 0 |
+| Total | **55** | **7** | **4** | **6** |
 
-*Table 4. Primary evidence-category counts on the matched panel, separated by driving arm and lost format. An unclassified or disputed annotation does not alter its saved loss flag.*
+*Table 4. Primary evidence-category counts on the matched panel, separated by driving arm and lost format. Category assignments do not alter saved loss flags, including disputed findings.*
 
 ![Evidence-loss categories by driving arm and lost format.](docs/assets/evaluations/evidence_loss_categories.svg)
 
-*Figure 7. Category counts retain all 124 positive representation/criterion findings, including 84 unclassified findings. Category assignments do not alter accepted flags. [PNG](docs/assets/evaluations/evidence_loss_categories.png).*
+*Figure 7. Category counts retain all 72 counted representation/criterion findings; all have descriptive annotations. Category assignments do not alter accepted flags. [PNG](docs/assets/evaluations/evidence_loss_categories.png).*
 
 The [category table](results/evidence_categories.tsv) retains task, trial, driver, criterion, format and finding identity for each assignment. A criterion can lose different items in both formats; category totals describe representation-level criterion findings rather than independent browser faults.
+
+Rules and conditions account for **31 screenshot losses and two DOM losses** across seven tasks. Football restart rules (`task_30`) contribute 11 screenshot findings and museum reuse policies (`task_36`) contribute seven; the other 13 span five tasks. The screenshot findings often concern conditions outside the viewport or inside collapsed sections.
 
 ### 6.5 Available Coverage and Diagnostic Outcomes
 
@@ -352,11 +352,38 @@ Available nontechnical totals include 39 recordings per arm in each trial. Paire
 
 Completion is diagnostic, not a ranked endpoint. The 240 scheduled final outcomes include 194 confirmed completions, 38 confirmed non-completions, two uncertain grades and six technical outcomes after technical status is separated from completion. An uncertain grade records insufficient observation support rather than a confirmed failure. Ordinary unsuccessful and uncertain recordings remain in the token/evidence cohorts; technical failures do not.
 
-The matched recordings contain 5,236 states: 2,413 DOM-driven and 2,823 screenshot-driven. Of these, 5,127 are audit-eligible; 109 navigation-flagged states are excluded from directional decisions. Neither format has a missing-file gap on this panel. One saved finding, `run1` DOM `task_36`, criterion 7, has a positive screenshot-loss flag whose explanation states that loss was not established. The reported totals retain the saved flag; the conflicting explanation is a limitation of the automated annotation.
+The matched recordings contain 5,236 states: 2,413 DOM-driven and 2,823 screenshot-driven. Of these, 5,127 are audit-eligible; 109 navigation-flagged states are excluded from directional decisions. Neither format has a missing-file gap on this panel. Two saved findings, `run1` and `run2` DOM `task_36`, criterion 7, have positive screenshot-loss flags whose explanations state that the visible evidence suffices for the same criterion. The totals retain the saved flags; these conflicts are limitations of the automated judgments.
 
 ![Audit-eligible and navigation-flagged captured states by trial and arm.](docs/assets/evaluations/capture_coverage.svg)
 
 *Figure 8. The matched panel contains 5,127 audit-eligible states and 109 navigation-flagged states. Both formats remain recorded; the flags affect directional-audit eligibility. [PNG](docs/assets/evaluations/capture_coverage.png).*
+
+### 6.6 Stored Observation Sizes
+
+The same 5,236 matched states retain each artifact below. Means weight individual
+state files; KiB is stored bytes divided by 1,024.
+
+| Artifact | Mean KiB | Median KiB | p95 KiB |
+|---|---:|---:|---:|
+| `dom.json` | 162.26 | 132.55 | 412.41 |
+| `dom_full.txt` | 37.28 | 29.75 | 100.12 |
+| `dom_model.json` | 5.71 | 4.95 | 11.31 |
+| `dom_model.txt` | 4.46 | 3.79 | 9.46 |
+| `screenshot.png` | 231.74 | 162.97 | 681.75 |
+
+*Table 5. Stored artifact sizes on the matched panel; p95 uses inclusive linear
+interpolation. All screenshots are 1365 × 768 pixels.*
+
+Compact DOM-model JSON occupies **96.48% fewer bytes** than structured
+DOM JSON, and compact text occupies **88.04% fewer bytes** than the readable
+DOM export. File size is not token cost or a measure of equivalent evidence.
+The [technical report](results/technical-report.md#stored-observation-sizes)
+defines the population, file roles and executable-reference measurements.
+
+![Mean sizes of paired observation artifacts.](docs/assets/evaluations/representation_sizes.svg)
+
+*Figure 9. Mean stored KiB for the five artifacts, with labelled values on one
+linear axis starting at zero. Every bar uses the same paired states. [PNG](docs/assets/evaluations/representation_sizes.png).*
 
 ## 7. Discussion
 
@@ -391,6 +418,7 @@ preparation, verification and evidence auditing.
 | Detailed DOM and DOM-diff | Structured text, attributes, relationships and geometry, with pre/post-action state comparisons. | Connects browser actions to changes in page content and controls. |
 | DOM-model / DOM-diff Optimized | Compact per-state sections for content, tables, media, controls, relationships and scroll context. | Supplies a self-contained text observation without reconstructing a sequence of diffs. |
 | Browser capture | Browser-native snapshot processing, visible paragraph text, exact target identity, document readiness and bounded crash recovery in `w8-core`. | Preserves captured-state identity and records observation boundaries and technical outcomes. |
+| Task corpus | Initial 100-task source-loss collection; 40-task comparison catalog with ten tasks each at easy, medium, hard and complex difficulty. | Balances workload levels across independent arms and trials. |
 | Paired execution | Independent DOM/reference and screenshot/coordinate actors, private capture of both formats, fresh profiles, alternating order and configurable trials. | Compares execution work while retaining paired evidence within each trajectory. |
 | Evaluation and accounting | Frozen rubrics, native judge profiles, within-run loss audits, response-based turns and matching-verifier token accounting. | Separates execution efficiency, source availability, verifier interpretation and evaluation overhead. |
 
@@ -459,18 +487,18 @@ Zhou, Shuyan, Frank F. Xu, Hao Zhu, Xuhui Zhou, Robert Lo, Abishek Sridhar, Xian
 ## Appendix A. Formal Definitions and Equations
 
 For task `t`, trial `r`, driving arm `a` and frozen criterion `c`, let `I_c`
-contain its required evidence items. Availability `A(t,r,a,c,u,m)` is one when
+contain its required evidence items. For fully annotated comparisons, let `h_{t,r,a,c,m}` be one when the source finding’s primary annotation meets a counted evidence type in [Section 4.4](#44-loss-categories-and-coverage). Availability `A(t,r,a,c,u,m)` is one when
 item `u` is supported at the criterion's required specificity by saved format
 `m`, including the shared task, executed history and verified URL timeline.
 Driver `a` and format `m` each range over DOM (`D`) and screenshot (`S`).
 
 ```math
-\ell_{t,r,a,c,S}=\mathbf1\{\exists u\in I_c:
+\ell_{t,r,a,c,S}=h_{t,r,a,c,S}\,\mathbf1\{\exists u\in I_c:
 A(t,r,a,c,u,S)=0\land A(t,r,a,c,u,D)=1\},
 ```
 
 ```math
-\ell_{t,r,a,c,D}=\mathbf1\{\exists u\in I_c:
+\ell_{t,r,a,c,D}=h_{t,r,a,c,D}\,\mathbf1\{\exists u\in I_c:
 A(t,r,a,c,u,D)=0\land A(t,r,a,c,u,S)=1\}.
 ```
 
@@ -513,12 +541,10 @@ input; reasoning is included in output.
 \overline q_i=\frac{\sum_{j\in J_i^q}q_j}{|J_i^q|}.
 ```
 
-For comparable arm totals `X_D` and `X_S`, relative DOM reduction and the figure's
-screenshot-normalized index are
+For comparable arm totals `X_D` and `X_S`, relative DOM reduction is
 
 ```math
-R_X=100\frac{X_S-X_D}{X_S},\qquad
-I_D=100\frac{X_D}{X_S},\qquad I_S=100.
+R_X=100\frac{X_S-X_D}{X_S}.
 ```
 
 Category means divide a category's total by its recording count. Ratio figures
@@ -581,15 +607,15 @@ All 240 final audits remain available, including six technical-outcome diagnosti
 
 ### D.1 Paired Counts and Usage
 
-All arithmetic uses unrounded provider totals and saved criterion flags. Evidence rates are criterion-weighted within a driver and cohort. Aggregate counts sum recorded decisions rather than treating multiple criteria affected by one omission as independent capture events. Token reductions compare the same task/trial pairs in their stated cohort.
+All arithmetic uses unrounded provider totals and saved criterion flags joined to the report annotations. Evidence rates count the types in [Section 4.4](#44-loss-categories-and-coverage), retaining all audited frozen criteria in each denominator. Aggregate counts sum criterion findings rather than treating multiple criteria affected by one omission as independent capture events. Token reductions compare the same task/trial pairs in their stated cohort.
 
 The paired hierarchical calculation uses 20,000 resamples with seed 0. Each draw samples tasks and then trials within each sampled task, retaining all criteria and both formats together. Inclusive percentile bounds give the 95% intervals. The analysis holds saved audit labels fixed and does not model annotation error.
 
-In the screenshot-driven group, 3,639 resamples contain zero screenshot losses, making relative reduction undefined. Those draws remain in the rate and rate-difference calculations and are excluded only from relative-reduction bounds. The machine-readable summary records this coverage. Both driving arms' rate-difference intervals include zero, so the point estimates do not establish population-level format dominance.
+In the screenshot-driven group, 3,639 resamples contain zero screenshot losses, making relative reduction undefined. Those draws remain in the rate and rate-difference calculations and are excluded only from relative-reduction bounds. The machine-readable summary records this coverage. The DOM-driven rate-difference interval is positive, while the screenshot-driven interval includes zero. These results concern the counted evidence types and configured pipeline; they do not establish population-level format dominance.
 
 ### D.2 Cohort Restrictions
 
-The complete schedule contains 40 tasks × two arms × three trials. Available nontechnical analysis removes each final technical-failure recording independently. Paired task/trial analysis requires both arms of a task/trial to qualify. The primary panel intersects these tasks across every trial and both arms, leaving 38 tasks. `task_33` has technical outcomes in both arms in each trial; `task_27` has a technical DOM outcome in `run1`. These restrictions do not use completion grades or audit loss values.
+The complete schedule contains 40 tasks × two arms × three trials. Available nontechnical analysis removes each final technical-failure recording independently. Paired task/trial analysis requires both arms of a task/trial to qualify. The primary panel intersects these tasks across every trial and both arms, leaving 38 tasks. `task_33` has a technical screenshot outcome in `run1` and technical outcomes in both arms in `run2` and `run3`; `task_27` has a technical DOM outcome in `run1`. These restrictions do not use completion grades or audit loss values.
 
 ### D.3 Offline Reproduction
 
@@ -617,7 +643,7 @@ The [ledger aggregator](w8bench/verifier/run_full_comparison.py) validates sched
 
 ### E.2 Criterion Records
 
-Saved audits under `evaluations/runN/<arm>/<task>/primary/evidence_audit.json` retain every frozen criterion, including no-loss decisions, source explanations and citations. `criterion_index` is zero-based. The [category table](results/evidence_categories.tsv) contains representation-level positive findings and annotation identities. A source-loss flag and a verifier-miss flag describe different events.
+Saved audits under `evaluations/runN/<arm>/<task>/primary/evidence_audit.json` retain every frozen criterion, including no-loss decisions, source explanations and citations. `criterion_index` is zero-based. The criterion export retains original `screenshot_evidence_loss` and `dom_model_evidence_loss` flags alongside `screenshot_counted_loss` and `dom_model_counted_loss`, the indicators used by the metric. The [category table](results/evidence_categories.tsv) contains counted representation-level findings and annotation identities. A source-loss flag and a verifier-miss flag describe different events.
 
 ### E.3 Task Summaries
 

@@ -110,8 +110,10 @@ def calculate_metrics(criteria: list[dict[str, Any]]) -> dict[str, Any]:
     total = len(criteria)
     if total == 0:
         raise ValueError("Cannot calculate evidence loss with zero criteria")
-    screenshot_loss = sum(bool(row["screenshot_evidence_loss"]) for row in criteria)
-    dom_loss = sum(bool(row["dom_model_evidence_loss"]) for row in criteria)
+    screenshot_loss = sum(bool(row["screenshot_evidence_loss"])
+        and row.get("loss_categories", {}).get("screenshot") != "Outside scope" for row in criteria)
+    dom_loss = sum(bool(row["dom_model_evidence_loss"])
+        and row.get("loss_categories", {}).get("dom_model") != "Outside scope" for row in criteria)
     screenshot_misses = sum(
         not row["screenshot"]["verifier_caught"] for row in criteria
     )

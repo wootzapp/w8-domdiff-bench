@@ -281,7 +281,8 @@ lives one level above the profile folders; judge diagnostics stay under
 audit coverage and every cost stream remain distinct.
 Optional `evidence_categories.tsv` annotations sit beside the accepted audit.
 They bind each label and rationale to its original finding hash without altering
-audit JSON; comparison exports all findings, including `Unclassified` entries.
+audit JSON; comparison exports counted findings, including `Unclassified` entries
+with annotation coverage reported.
 See the [category guide](evidence-categories.md#annotating-findings).
 Each stage also records its normalized effective settings and returned-model
 diagnostics. Ungraded stages retain failure reasons and attempt usage for resume;

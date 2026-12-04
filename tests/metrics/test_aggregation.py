@@ -572,15 +572,19 @@ def test_outputs_and_figures_are_written_without_model_calls(tmp_path):
         assert svg.with_suffix(".png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     annotation = next(csv.DictReader(
         (output / "evidence_categories.tsv").read_text().splitlines(), delimiter="\t"))
-    annotation.update(category="Chronology", rationale="The missing evidence is the ordering of the recorded events.")
+    annotation.update(category="Outside scope", rationale="The cited support does not belong to a counted evidence type.")
     annotation_path = roots[0] / "task_01" / "evidence_categories.tsv"
     with annotation_path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(annotation), delimiter="\t")
         writer.writeheader()
         writer.writerow(annotation)
     value, categories = audit_aggregate.aggregate_runs(roots, expected_tasks=2, resamples=100)
-    assert categories[0]["category"] == "Chronology"
-    assert value["mean"][audit_aggregate.LOSS_FLAGS[0]]["count"] == result["mean"][audit_aggregate.LOSS_FLAGS[0]]["count"]
+    assert categories == []
+    assert value["mean"][audit_aggregate.LOSS_FLAGS[0]]["count"] == 0
+    assert value["per_run"][0]["affected_tasks"] == 0
+    assert value["per_run"][0]["paired_outcomes"]["neither"] == 4
+    assert value["confidence_intervals"][audit_aggregate.LOSS_FLAGS[0]] == [0, 0]
+    assert json.loads((roots[0] / "task_01/evidence_audit.json").read_text())["criteria"][0][audit_aggregate.LOSS_FLAGS[0]] is True
     annotation_path.write_text(annotation_path.read_text().replace(annotation["finding_sha256"], "0" * 64))
     with pytest.raises(ValueError, match="Category annotation differs"):
         audit_aggregate.aggregate_runs(roots, expected_tasks=2, resamples=100)

@@ -357,10 +357,15 @@ def _run_metrics(tasks, aliases, run_index, clusters, run_name, resamples, seed)
     return {"run_name": run_name, "tasks": len(aliases), **metrics,
                     "available_tasks": len(tasks),
                     "available_metrics": calculate_metrics(available_rows),
-                    "affected_tasks": sum(any(row[LOSS_FLAGS[0]] or row[LOSS_FLAGS[1]]
-                                              for row in tasks[alias]["audit"]["criteria"]) for alias in aliases),
+                    "affected_tasks": sum(any(row[flag]
+                                              and row.get("loss_categories", {}).get(side) != "Outside scope"
+                                              for row in tasks[alias]["audit"]["criteria"]
+                                              for flag, side in zip(LOSS_FLAGS, ("screenshot", "dom_model")))
+                                          for alias in aliases),
                     "paired_outcomes": {
-                        label: sum(row[LOSS_FLAGS[0]] == s and row[LOSS_FLAGS[1]] == d for row in rows)
+                        label: sum((row[LOSS_FLAGS[0]] and row.get("loss_categories", {}).get("screenshot") != "Outside scope") == s
+                                   and (row[LOSS_FLAGS[1]] and row.get("loss_categories", {}).get("dom_model") != "Outside scope") == d
+                                   for row in rows)
                         for label, s, d in (("screenshot_only", True, False), ("dom_only", False, True),
                                             ("both", True, True), ("neither", False, False))},
                     "confidence_intervals": hierarchical_intervals(
@@ -414,7 +419,11 @@ def _loss_categories(tasks, aliases, run_name, returned):
                 if not category or not rationale:
                     raise ValueError(f"Category annotations require a category and rationale: {annotation_path}")
                 finding.update(category=category, rationale=rationale)
-        categories.extend(findings)
+        criteria = {str(row["criterion_index"]): row for row in audit["criteria"]}
+        for finding in findings:
+            criteria[str(finding["criterion_index"])].setdefault("loss_categories", {})[
+                finding["representation"]] = finding["category"]
+        categories.extend(finding for finding in findings if finding["category"] != "Outside scope")
     return categories
 
 
@@ -433,9 +442,13 @@ def aggregate_runs(roots: list[Path], *, expected_tasks: int, resamples: int = 2
     aliases = sorted(common - set(excluded_tasks))
     if not aliases:
         raise ValueError("No tasks have a validated audit in every run")
+    for root, tasks in runs:
+        _loss_categories(tasks, set(tasks), run_names[root], {})
     clusters = [[(len(tasks[alias]["audit"]["criteria"]),
-                  sum(row[LOSS_FLAGS[0]] for row in tasks[alias]["audit"]["criteria"]),
-                  sum(row[LOSS_FLAGS[1]] for row in tasks[alias]["audit"]["criteria"]))
+                  sum(row[LOSS_FLAGS[0]] and row.get("loss_categories", {}).get("screenshot") != "Outside scope"
+                      for row in tasks[alias]["audit"]["criteria"]),
+                  sum(row[LOSS_FLAGS[1]] and row.get("loss_categories", {}).get("dom_model") != "Outside scope"
+                      for row in tasks[alias]["audit"]["criteria"]))
                  for _, tasks in runs] for alias in aliases]
     per_run, categories, returned = _panel_metrics(runs, aliases, clusters, run_names, resamples, seed)
     means = {flag: {"count": mean(run[flag]["count"] for run in per_run),
@@ -443,7 +456,9 @@ def aggregate_runs(roots: list[Path], *, expected_tasks: int, resamples: int = 2
     s, d = (means[key]["count"] for key in LOSS_FLAGS)
     if any(len(values) > 1 for values in returned.values()):
         raise ValueError("Returned model versions differ across the selected audits")
-    return {"schema_version": "recorded-run-comparison/v1", "created_at": datetime.now(timezone.utc).isoformat(),
+    return {"schema_version": "recorded-run-comparison/v2", "created_at": datetime.now(timezone.utc).isoformat(),
+            "evidence_scope": ["Exact text and values", "URLs", "Control states", "Table entries",
+                "Label–value links", "Capture omissions", "Rules and conditions"],
             "browser_profile_policy": {"allow_nonfresh": allow_nonfresh,
                 "override_used": any(not entry["browser_profile_fresh"] for _, tasks in runs for entry in tasks.values()),
                 "nonfresh_recordings": sum(not entry["browser_profile_fresh"] for _, tasks in runs for entry in tasks.values())},
@@ -490,6 +505,7 @@ def render_table(summary: dict) -> str:
             interval_text = f"{interval[0]:.2%} to {interval[1]:.2%}" if interval is not None else "undefined"
         lines.append(f"| {label} | {estimate_text} | {interval_text} |")
     lines.extend(["", f"The matched comparison uses {summary['tasks_per_run']} of {summary['catalog_tasks']} catalog tasks in every run.",
+                  "Evidence-loss counts cover exact text and values, URLs, control states, table entries, label–value links, capture omissions, and rules and conditions. All frozen criteria remain in the denominator. Source judgments remain intact; unclassified findings retain their flags and annotation coverage is reported.",
                   "Intervals resample tasks, then recorded runs within each task, keeping both representations together."])
     if summary["coverage"]["outside_common_panel"]:
         lines.extend(["", "Recordings without captured states remain recorded execution errors, not zero-loss audits.",
@@ -553,6 +569,8 @@ def _category_annotations(args, categories, summary):
         with args.categories.open(newline="", encoding="utf-8") as stream:
             annotations = {(row.get("run_name", "run1"), row["task"], str(row["criterion_index"]),
                             row["representation"], row["finding_sha256"]): row for row in csv.DictReader(stream, delimiter="\t")}
+        if any(row.get("category", "").strip() == "Outside scope" for row in annotations.values()):
+            raise ValueError("Scope annotations must be stored beside their audit before aggregation")
         for row in categories:
             key = (row["run_name"], row["task"], str(row["criterion_index"]), row["representation"], row["finding_sha256"])
             if key in annotations:

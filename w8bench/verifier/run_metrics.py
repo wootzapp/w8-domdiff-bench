@@ -520,6 +520,22 @@ def summarize(recording: dict[str, Any]) -> dict[str, Any]:
     if known_zero_calls:
         usage.update(input_tokens=0, output_tokens=0, total_tokens=0)
     streams, audit = _evaluation_streams(stages, evaluation, evaluation_path, grade, secondary)
+    audit_path = evaluation_path.parent / "evidence_audit.json"
+    if audit.get("status") == "complete" and audit_path.with_name("evidence_categories.tsv").is_file():
+        from .aggregate_runs import _loss_categories
+        from .evidence_audit import calculate_metrics
+
+        if (not audit_path.is_file()
+                or hashlib.sha256(audit_path.read_bytes()).hexdigest() != audit.get("result_sha256")):
+            raise ValueError("Category report audit differs from its evaluation receipt")
+        observed_audit = read_object(audit_path)
+        context = (observed_audit.get("shared_trajectory") or {}).get("evaluation_context") or {}
+        if any(context.get(key) != evaluation.get(key) for key in
+                ("actor_arm", "task_id", "trial_id", "recording_sha256")):
+            raise ValueError("Category report belongs to a different recording")
+        _loss_categories({task["source_task_id"]: {"audit": observed_audit, "path": audit_path}},
+            {task["source_task_id"]}, evaluation["trial_id"], {})
+        audit = {**audit, "metrics": calculate_metrics(observed_audit["criteria"])}
     primary_streams = [value for key, value in streams.items() if key in {"paired_completion", "actor_native_completion"}]
     judge_usage = {}
     for key in ("input_tokens", "output_tokens", "total_tokens"):

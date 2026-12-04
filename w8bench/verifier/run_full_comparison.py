@@ -395,6 +395,7 @@ def _report_markdown(summary, pairs, reports):
                 cells.append(f"{value['count']} / {value['denominator']} ({100 * value['rate']:.2f}%)" if value['rate'] is not None else "unavailable")
             lines.append(f"| {trial} | {mode} | {' | '.join(cells)} |")
     lines += ["", "Each directional loss compares formats from the same recording. Driving arms remain separate; missing audits are not zero loss.", "",
+        "Evidence-loss counts cover exact text and values, URLs, control states, table entries, label–value links, capture omissions, and rules and conditions. All frozen criteria remain in the denominator. Source judgments remain intact; unclassified findings retain their flags and annotation coverage is reported.", "",
         "| Driving arm | Evidence category | Screenshot losses | DOM losses |", "|---|---|---:|---:|"]
     for mode, row in primary["modes"].items():
         for category, counts in row.get("evidence_loss_categories", {}).get("counts", {}).items():

@@ -1,6 +1,6 @@
-# w8-domdiff-bench: Browser Observations, Execution and Evidence
+# Efficiency and Evidence Retention in Browser-Agent Evaluation: A Paired Audit of Screenshots and DOM
 
-**WootzApp**
+**w8-domdiff-bench · Technical report · WootzApp**
 
 `w8-domdiff-bench` compares browser agents that act from compact DOM text or
 viewport screenshots. Its `w8-core` recorder saves both representations of each
@@ -95,11 +95,10 @@ provider totals remain authoritative when their component split is incomplete.
 
 ### Relative differences and plot scales
 
-For comparable arm totals `X_D` and `X_S`, the DOM reduction and normalized plot
-index are
+For comparable arm totals `X_D` and `X_S`, the DOM reduction is
 
 ```math
-R_X=100\frac{X_S-X_D}{X_S},\qquad I_D=100\frac{X_D}{X_S},\qquad I_S=100.
+R_X=100\frac{X_S-X_D}{X_S}.
 ```
 
 A negative reduction means greater DOM usage. Category means divide a category's
@@ -108,18 +107,29 @@ total by its recording count. Ratio heatmaps show `X_D / X_S` on a
 
 ### Directional evidence loss
 
-For criterion `c`, let `I_c` contain its required evidence items. Availability
+The metric counts exact text and values, URLs, control states, table entries,
+label–value links, coverage records and operative rules or conditions, using
+the same scope in both formats. Source audit judgments remain intact; report
+annotations identify the counted findings. All audited frozen criteria remain
+in the denominator.
+The criterion export preserves source flags in `screenshot_evidence_loss` and
+`dom_model_evidence_loss`; `screenshot_counted_loss` and
+`dom_model_counted_loss` contain the indicators used in the formulas below.
+
+For criterion `c`, let `I_c` contain its required evidence items. For fully
+annotated comparisons, let `h_{t,r,a,c,m}` be one when the source finding's primary
+annotation meets a counted evidence type. Availability
 `A(t,r,a,c,u,m)` is one when item `u` is supported at the criterion's required
 specificity by format `m`, including the shared task, executed-action history and
 verified URL timeline. Directional loss is
 
 ```math
-\ell_{t,r,a,c,S}=\mathbf1\{\exists u\in I_c:
+\ell_{t,r,a,c,S}=h_{t,r,a,c,S}\,\mathbf1\{\exists u\in I_c:
 A(t,r,a,c,u,S)=0\land A(t,r,a,c,u,D)=1\},
 ```
 
 ```math
-\ell_{t,r,a,c,D}=\mathbf1\{\exists u\in I_c:
+\ell_{t,r,a,c,D}=h_{t,r,a,c,D}\,\mathbf1\{\exists u\in I_c:
 A(t,r,a,c,u,D)=0\land A(t,r,a,c,u,S)=1\}.
 ```
 
@@ -172,8 +182,8 @@ only from the undefined relative-reduction calculation.
 
 ![Matched-panel model turns and token scopes.](../docs/assets/evaluations/comparison_overview.svg)
 
-*Screenshot totals are indexed to 100. Labels show measured totals. Dark red
-identifies DOM and orange identifies screenshots throughout the paired charts.*
+*Each panel pairs DOM and screenshot totals on a zero-based axis, with absolute
+values inside the bars and the relative DOM reduction labelled above.*
 
 Mean turns per recording are 21.19 for DOM and 24.76 for screenshots. Mean actor
 usage per turn is higher for DOM, 4,321.53 versus 3,818.76 tokens. Fewer turns and
@@ -184,28 +194,30 @@ slightly more DOM turns, although the aggregate across trials favours DOM.
 
 | Driving arm | Audited criteria | Screenshot loss | DOM loss | Screenshot-minus-DOM gap, 95% interval |
 |---|---:|---:|---:|---:|
-| DOM | 906 | 61 (6.73%) | 29 (3.20%) | −2.24 to 9.11 percentage points |
-| Screenshot | 906 | 4 (0.44%) | 30 (3.31%) | −7.64 to 0.23 percentage points |
+| DOM | 906 | 55 (6.07%) | 7 (0.77%) | 1.95 to 9.47 percentage points |
+| Screenshot | 906 | 4 (0.44%) | 6 (0.66%) | −1.32 to 0.76 percentage points |
 
 ![Directional loss rates and paired uncertainty by driving arm.](../docs/assets/evaluations/evidence_loss_intervals.svg)
 
 *Each panel compares formats within that driver's recordings. Whiskers show
 95% task-and-trial intervals with saved audit labels fixed.*
 
-The lower-loss representation reverses between drivers. Pooling drivers gives
-65 screenshot losses and 59 DOM losses among 1,812 criterion observations,
-a relative DOM reduction of 9.23%; this pooled value obscures the reversal.
-Both driver-specific gap intervals include zero. These observations do not
-establish a population-level format ranking or verifier accuracy.
+The lower-loss point estimate reverses between drivers. Pooling drivers gives
+59 screenshot losses (3.26%) and 13 DOM losses (0.72%) among 1,812 criterion
+observations, a relative DOM reduction of 77.97%; this pooled value obscures the
+driver-specific pattern. The DOM-driven gap interval is positive, while the
+screenshot-driven interval includes zero. These observations concern the counted
+evidence types and configured pipeline; they do not establish a population-level
+format ranking or verifier accuracy.
 
 ## Results by difficulty
 
 | Difficulty | Recordings per arm | DOM matching-token reduction | DOM turn reduction | Criteria per driver | DOM-driven screenshot / DOM losses | Screenshot-driven screenshot / DOM losses |
 |---|---:|---:|---:|---:|---:|---:|
 | Easy | 30 | −5.78% | 3.51% | 189 | 16 / 0 | 0 / 0 |
-| Medium | 30 | 0.33% | 8.56% | 204 | 15 / 0 | 0 / 0 |
-| Hard | 27 | 8.80% | 16.18% | 264 | 17 / 16 | 0 / 18 |
-| Complex | 27 | 13.25% | 17.88% | 249 | 13 / 13 | 4 / 12 |
+| Medium | 30 | 0.33% | 8.56% | 204 | 9 / 0 | 0 / 0 |
+| Hard | 27 | 8.80% | 16.18% | 264 | 17 / 0 | 0 / 0 |
+| Complex | 27 | 13.25% | 17.88% | 249 | 13 / 7 | 4 / 6 |
 
 ![Token means and model turns by task difficulty.](../docs/assets/evaluations/difficulty_tokens_turns.svg)
 
@@ -221,6 +233,43 @@ DOM reductions. Each difficulty shares the same execution cap.
 *Within each category, driver labels identify which agent chose the trajectory;
 colours identify the representation losing criterion-required evidence.*
 
+## Stored observation sizes
+
+Sizes cover all 5,236 manifest-listed states of the matched 228 final recordings,
+including navigation-flagged states. Each of the five artifacts is present at every
+state. File sizes are logical on-disk bytes, divided by 1,024 for KiB; the mean
+weights individual state files, and p95 uses inclusive linear interpolation.
+Technical attempts and excluded final recordings do not contribute.
+
+| Artifact | Mean KiB | Median KiB | p95 KiB |
+|---|---:|---:|---:|
+| `dom.json` | 162.26 | 132.55 | 412.41 |
+| `dom_full.txt` | 37.28 | 29.75 | 100.12 |
+| `dom_model.json` | 5.71 | 4.95 | 11.31 |
+| `dom_model.txt` | 4.46 | 3.79 | 9.46 |
+| `screenshot.png` | 231.74 | 162.97 | 681.75 |
+
+`dom.json` is the structured DOM export, `dom_full.txt` its viewport text,
+`dom_model.json` the compact structured projection, and `dom_model.txt` its readable
+form. The PNG is the paired saved viewport, 1365 × 768 pixels at every state.
+Across the same state population, compact JSON occupies **96.48% fewer bytes**
+than the structured DOM export; compact text occupies **88.04% fewer bytes**
+than the readable DOM export. These ratios describe storage, not token consumption
+or equivalent information coverage. The actor receives DOM-model text plus
+executable references, or its screenshot; the raw and readable DOM exports are
+private capture artifacts.
+
+![Stored observation sizes across the matched state population.](../docs/assets/evaluations/representation_sizes.svg)
+
+*The chart shows mean stored KiB for all five artifacts on one zero-based linear
+axis, with values beside the bars. The table retains medians and p95 values for
+the same 5,236 paired states.*
+
+`agent_browser_actions.txt` exists only in the 2,413 DOM-driven states, with a
+mean of 0.98 KiB. It is not part of the five-artifact population comparison.
+DOM-diff describes the representation's development; the selected states contain
+no stored DOM-diff artifacts.
+
 ## Coverage and audit limitations
 
 The matched panel contains 5,236 states and 5,127 audit-eligible states. Its 109
@@ -232,19 +281,28 @@ directional-loss decisions. There are no missing-format gaps on this panel.
 *The left panel shows eligible shares; the right shows excluded navigation-state
 counts without truncating their scale.*
 
-Category annotations classify 40 of 124 positive criterion/format findings;
-84 remain `Unclassified`. Exact values, rules, explanations and coverage omissions
-appear among the classified findings. These categories describe the missing
-information, not an independent count of browser faults.
+Each of the 72 counted criterion/format findings has a primary category.
+The findings comprise 30 exact-text/value losses, three table-entry losses, six
+whole-section omissions and 33 rule/condition losses. Categories describe the
+missing information, not independent browser faults.
+
+Rules and conditions account for 31 screenshot losses and two DOM losses across
+seven tasks. Football restart rules (`task_30`) contribute 11 screenshot findings,
+and museum reuse policies (`task_36`) contribute seven; the remaining 13 span
+trail access, WCAG exceptions, database export restrictions, deposit insurance and
+baggage conditions. The common mechanisms are viewport cutoffs and collapsed
+sections whose text remains present in the DOM. The [category table](evidence_categories.tsv)
+provides each assignment, its rationale and its source audit.
 
 ![Evidence-loss categories by driving arm and format.](../docs/assets/evaluations/evidence_loss_categories.svg)
 
-*Both formats use the same category vocabulary. Unclassified and zero-count
-categories remain visible; annotation does not alter a saved loss flag.*
+*Both formats use the same category vocabulary. All 72 counted findings have descriptive
+annotations; zero-count categories remain visible. A category does not alter a saved loss flag.*
 
-One saved finding—run1, DOM arm, task_36, criterion 7—has a positive screenshot-loss
-flag but an explanation stating that loss was not established. The totals retain
-the saved flag; the conflicting explanation limits the automated annotation.
+Two saved findings—run1 and run2, DOM arm, task_36, criterion 7—have positive
+screenshot-loss flags but explanations stating that the visible evidence suffices
+for the same criterion. The totals retain the saved flags; these conflicts limit
+the automated judgments.
 Inventory and adjudication receive native judgments and can share anchoring
 errors. Independent correctness labels and complete blinded review are not
 established by these results.

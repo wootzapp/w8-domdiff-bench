@@ -574,7 +574,9 @@ def aggregate(pairs: list[dict[str, Any]], *, pass_k: list[int] | None = None) -
                                           for finding in pair[mode].get("native_model_mismatches", [])]
     _paired_outcomes(result, pairs)
     result["metric_policy"] = {
-        "version": "nontechnical-comparison/v1",
+        "version": "nontechnical-comparison/v2",
+        "evidence_scope": ["Exact text and values", "URLs", "Control states", "Table entries",
+            "Label–value links", "Capture omissions", "Rules and conditions"],
         "primary_cohort": "matched_tasks",
         "comparison_metrics": ["actor_model_turns", "actor_plus_matching_verifier_tokens", "actor_plus_both_verifiers_tokens", "actor_tokens", "evidence_loss"],
         "completion_role": "Diagnostic only; completion does not select the comparison cohort.",

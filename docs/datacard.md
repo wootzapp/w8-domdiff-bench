@@ -241,6 +241,10 @@ complete paired capture and no navigation during acquisition. Empty DOM exports
 remain eligible. A screenshot-only required fact can establish DOM loss; shared
 absence does not establish directional loss. The audit never pairs two actor
 recordings. Each task/trial has four arm/direction values, with coverage retained.
+Reported loss counts use the same [evidence types](evidence-categories.md#categories)
+in both formats. Source audits retain their judgments; report annotations identify
+the counted findings.
+All audited frozen criteria remain in the denominator.
 
 The native input adaptation preserves top-five selection, scoring, penalties and
 citation rules; contiguous states follow the same loader contract. Task-only

@@ -631,7 +631,7 @@ actual trial count, and `--pass-k` restricts them. Every attempt/unmatched arm
 remains visible; unknown/ungraded outcomes are distinct from failures. Fresh
 launcher provenance is required unless an explicit `--allow-nonfresh` comparison is requested.
 
-Comparison exports primary-cohort source gaps in `evidence_categories.tsv`,
+Comparison exports primary-cohort findings of the [counted evidence types](evidence-categories.md#categories) in `evidence_categories.tsv`,
 including their driving arm, profile and finding hash.
 `available_evidence_categories.tsv` retains findings from all available audits.
 Follow the [category guide](evidence-categories.md#annotating-findings) to annotate each

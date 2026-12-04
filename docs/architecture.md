@@ -27,6 +27,7 @@ relationships, control state and viewport context within the capture limits.
 | Detailed DOM and DOM-diff | Structured text, attributes, relationships and geometry, with pre/post-action state comparisons. | Connects browser actions to changes in page content and controls. |
 | DOM-model / DOM-diff Optimized | Compact per-state sections for content, tables, media, controls, relationships and scroll context. | Supplies a self-contained text observation without reconstructing a sequence of diffs. |
 | Browser capture | Browser-native snapshot processing, visible paragraph text, exact target identity, document readiness and bounded crash recovery in `w8-core`. | Preserves captured-state identity and records observation boundaries and technical outcomes. |
+| Task corpus | Initial 100-task source-loss collection; 40-task comparison catalog with ten tasks each at easy, medium, hard and complex difficulty. | Balances workload levels across independent arms and trials. |
 | Paired execution | Independent DOM/reference and screenshot/coordinate actors, private capture of both formats, fresh profiles, alternating order and configurable trials. | Compares execution work while retaining paired evidence within each trajectory. |
 | Evaluation and accounting | Frozen rubrics, native judge profiles, within-run loss audits, response-based turns and matching-verifier token accounting. | Separates execution efficiency, source availability, verifier interpretation and evaluation overhead. |
 
@@ -50,7 +51,7 @@ measurement formulas; this guide describes the system components.
 | Paired state | Screenshot and DOM artifacts from one state's capture interval in one attempt. A valid empty DOM export is paired; artifacts from different arms are not a pair. |
 | Tokens | Actor plus its matching native verifier in arm comparisons. Actor-plus-both-verifiers and actor-only totals are labelled separately. |
 | Completion | The independent verdict on frozen task criteria, separate from the actor's claimed outcome and recorder status. |
-| Evidence loss | Criterion-required support preserved by one format but absent or disconnected in the other, assessed within the same recording using shared context. Absence from both formats is not directional loss. |
+| Evidence loss | Missing criterion-required support of the [counted evidence types](evidence-categories.md#categories), preserved by the other format in the same recording with shared context. Absence from both formats is not directional loss. |
 | Profile | A native-judge model assignment with isolated evaluation outputs, such as `primary` or `pro`; it is not an actor arm. |
 | Inventory | Preliminary evidence findings and usage saved with source, rubric and model bindings for one recording. |
 | Adjudication | Final evidence-loss decisions from the saved inventory and that recording's paired evidence. |
