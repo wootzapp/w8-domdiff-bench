@@ -1,44 +1,81 @@
-# Results
+# w8-domdiff-bench Results
 
-The matched comparison covers **97 tasks and 619 criteria per run**, identifying **61.00 screenshot losses (9.85%)** and **13.00 DOM losses (2.10%)** on average. Inventory uses `gpt-5.6-sol` and adjudication uses `gemini-3.1-pro-preview`. These measure evidence availability, not task success or answer correctness.
+The [technical report](technical-report.md) presents the study design,
+measurement formulas, execution results, evidence-loss analysis and limitations.
+It covers aggregate and difficulty-level findings without a task-by-task table.
+The [project README](../README.md) provides the broader study and related work.
 
-The matched comparison uses **97 tasks and 619 criteria per run**. Successful, failed and errored recordings with usable evidence are included. Recordings with no captured state remain unscored, not zero-loss audits.
+## Numerical artifacts
 
-| Run | Audited tasks | Criteria | Screenshot losses | DOM losses |
-| --- | ---: | ---: | ---: | ---: |
-| run_1 | 100 | 640 | 51 (7.97%) | 16 (2.50%) |
-| run_2 | 99 | 633 | 62 (9.79%) | 15 (2.37%) |
-| run_3 | 97 | 619 | 70 (11.31%) | 8 (1.29%) |
+| Artifact | Contents |
+|---|---|
+| [Recording metrics](recording_metrics.tsv) | Task, arm and trial usage, model turns and comparison-cohort membership. |
+| [Observation sizes](representation_sizes.tsv) | Per-arm and pooled artifact counts, stored bytes, means, medians and percentiles. |
+| [Evidence categories](evidence_categories.tsv) | All 70 counted primary source-loss annotations, finding identities and rationale. |
+| [Evidence sensitivity](evidence_sensitivity.tsv) | Unscoped and defined-scope counts, rates and affected-task/criterion-label coverage, including each leave-one-task-out view. |
+| [Full summary](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/summary.json) | Unrounded measurements, comparison cohorts and coverage. |
+| [Criterion results](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/criterion_results.tsv) | Original source-loss and verifier-miss flags, plus the counted loss flags used by the metric. |
+| [Difficulty metrics](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/difficulty_metrics.tsv) | Per-category token scopes, turns and evidence rates. |
+| [Available-cohort categories](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/available_evidence_categories.tsv) | All available nontechnical-audit category findings; comparison-cohort membership remains explicit. |
+| [Dataset artifacts](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks) | Catalog, frozen rubrics, recordings, paired trajectories and evaluations. |
 
-Selected results are in the [repository README](../README.md#evaluation-results).
-The [technical report](../docs/technical-report.md) documents the repository's
-browser capture pipeline, success rules, source-loss equations, models and
-review roles, representation sizes, and the criterion-level
-findings. [EVALUATIONS.md](EVALUATIONS.md) points to that report.
+Token scopes appear in actor-plus-matching-verifier, actor-plus-both-verifiers,
+then actor-only order. The report retains the full matched cohort, paired
+efficiency intervals and completion/outlier diagnostics. It presents unscoped reported losses
+alongside the outcome-informed defined-scope sensitivity, with annotation
+provenance and independent validation status explicit.
 
-| Artifact | Contents | How to verify |
-| --- | --- | --- |
-| [summary.json](summary.json) | Coverage, paired outcomes, category counts, sensitivity analyses and file-size means. Rates and confidence limits are fractions in `[0, 1]`. | Compare with the report’s aggregate/category tables and the annotation TSV. |
-| [Technical report](../docs/technical-report.md) | Repository methods and evaluation findings, including model roles, review boundaries, references, and representation sizes. | Follow criterion citations to audits, frozen rubrics, and run manifests; inspect the method and size sections for definitions and context. |
-| [Evaluation figures](../docs/assets/evaluations/) | Published PNG images embedded in the report and SVG versions for export. | Compare their displayed counts and rates with the report tables and `summary.json`. |
-| [Category annotations](evidence_categories.tsv) | One primary category and rationale for each confirmed representation/criterion loss. | Recompute its source-finding hash and compare the 222 rows with the category tables. |
-| [Hosted evaluations](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/main/evaluations) | Per-task verifier results, audit/adjudication findings, and provenance supporting this benchmark. | Follow task references to the audits and final adjudications cited by the report. |
+In `criterion_results.tsv`, `screenshot_evidence_loss` and
+`dom_model_evidence_loss` retain the automated source audit flags.
+`screenshot_reported_source_loss` and `dom_model_reported_source_loss` apply
+recorded human decisions; human-decision and validator columns retain provenance.
+`screenshot_counted_loss` and `dom_model_counted_loss` identify findings of the
+[counted evidence types](../docs/evidence-categories.md#categories) used by the
+reported rates. Recording and difficulty tables use the counted metric, while
+audited frozen criteria supply its denominator.
 
-## Counting and sensitivity
+## Figures
 
-The audits identify **219 affected run/criterion observations**, covering **118 distinct criterion positions across 49 tasks**. A criterion can lose different items in both representations. Each representation/criterion loss receives one primary category; averaged counts can be fractional. Rows are rounded independently; totals use unrounded counts. All 619 criteria remain in every matched run denominator. The exploratory subset uses 88 common tasks and 572 criteria per run.
+Dark red identifies DOM and orange identifies screenshots. Driver panels remain
+separate in evidence plots. Text labels, panel titles and marker patterns provide
+additional identification. SVG and PNG versions contain the same measurements.
 
-The [protocol](../docs/evaluation-protocol.md) and [category guide](../docs/evidence-categories.md) define the rules. `confidence_intervals` contains task-then-run bootstrap bounds for rates, their difference and relative reduction. Bounds are fractions; multiply by 100 for percentages. Audit labels remain fixed.
+| Figure | SVG | PNG |
+|---|---|---|
+| Model turns and token scopes | [SVG](../docs/assets/evaluations/comparison_overview.svg) | [PNG](../docs/assets/evaluations/comparison_overview.png) |
+| Trial comparison | [SVG](../docs/assets/evaluations/trial_tokens_turns.svg) | [PNG](../docs/assets/evaluations/trial_tokens_turns.png) |
+| Directional evidence loss and intervals | [SVG](../docs/assets/evaluations/evidence_loss_intervals.svg) | [PNG](../docs/assets/evaluations/evidence_loss_intervals.png) |
+| Resource use by difficulty | [SVG](../docs/assets/evaluations/difficulty_tokens_turns.svg) | [PNG](../docs/assets/evaluations/difficulty_tokens_turns.png) |
+| Category token ratios | [SVG](../docs/assets/evaluations/category_token_ratios.svg) | [PNG](../docs/assets/evaluations/category_token_ratios.png) |
+| Evidence loss by difficulty | [SVG](../docs/assets/evaluations/category_evidence_loss.svg) | [PNG](../docs/assets/evaluations/category_evidence_loss.png) |
+| Turn distributions | [SVG](../docs/assets/evaluations/turn_distributions.svg) | [PNG](../docs/assets/evaluations/turn_distributions.png) |
+| Evidence-loss categories | [SVG](../docs/assets/evaluations/evidence_loss_categories.svg) | [PNG](../docs/assets/evaluations/evidence_loss_categories.png) |
+| Paired-state coverage | [SVG](../docs/assets/evaluations/capture_coverage.svg) | [PNG](../docs/assets/evaluations/capture_coverage.png) |
+| Stored observation sizes | [SVG](../docs/assets/evaluations/representation_sizes.svg) | [PNG](../docs/assets/evaluations/representation_sizes.png) |
 
-## Mean recorded file sizes
+## Paper
 
-| Representation | Artifact | Captured observations | Mean kB | Mean KiB |
-| --- | --- | ---: | ---: | ---: |
-| DOM-diff Optimized | `dom_model.txt` — compact model-facing text | 2,592 | 5.37 | **5.25** |
-| Text-dense DOM | `dom_full.txt` — detailed readable text | 2,592 | 48.40 | **47.26** |
-| Full DOM | `dom.json` — structured snapshot | 2,592 | 211.40 | **206.45** |
+The [paper PDF](paper/browser_observations_paper.pdf) and
+[self-contained LaTeX source](paper/browser_observations_paper.tex) include all
+figures. The source draws graphs with PGFplots and TikZ; it requires no separate
+image files. The [figure PDFs](paper/browser_observations_figures/) provide
+individual vector exports. On Overleaf, select the source as the main document
+and use XeLaTeX.
+With Tectonic installed, build it from the repository root:
 
-The same 2,592 captured states from all 300 retained recordings are used for all three means, including unsuccessful recordings. Files are weighted equally, not tasks. 1 kB = 1,000 bytes; 1 KiB = 1,024 bytes. Graphs use KiB.
+```bash
+cd results/paper
+tectonic browser_observations_paper.tex
+```
 
-Dataset repository:
-[WootzappLab/browser-agent-tasks](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks).
+## Method and reproduction
+
+The [runbook](../docs/runbook.md#compare-recorded-runs) gives the offline
+aggregation command. The [evaluation protocol](../docs/evaluation-protocol.md)
+defines validation and accounting, the [datacard](../docs/datacard.md) defines
+settings, and the [architecture](../docs/architecture.md) describes the pipeline
+and representation history.
+
+Summary files contain aggregate metrics, coverage and source identities. Detailed
+state receipts and citation diagnostics reside in the recording and evaluation
+artifacts; recording and criterion tables provide their task/arm/trial identities.
