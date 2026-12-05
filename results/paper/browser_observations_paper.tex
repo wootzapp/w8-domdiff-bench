@@ -6,6 +6,9 @@
 \usepackage{microtype,enumitem,placeins}
 \usepackage[round,authoryear]{natbib}
 \usepackage{tikz}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots,statistics}
+\pgfplotsset{compat=1.18,w8axis/.style={font=\small,tick label style={font=\scriptsize},title style={font=\small\bfseries},label style={font=\small},axis x line*=bottom,axis y line*=left,axis line style={gray!55},tick align=outside,grid style={gray!18},clip=false}}
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage{xcolor,xurl}
 \usepackage[hidelinks]{hyperref}
@@ -30,7 +33,6 @@
 \newcommand{\tasks}{\texttt{browser-agent-tasks}}
 \newcommand{\codeurl}{https://github.com/wootzapp/w8-domdiff-bench}
 \newcommand{\dataurl}{https://huggingface.co/datasets/WootzappLab/browser-agent-tasks}
-\graphicspath{{browser_observations_figures/}}
 \title{\bfseries Efficiency and Evidence Retention\\in Browser-Agent Evaluation:\\A Paired Audit of Screenshots and DOM}
 \author{WootzApp}
 \date{}
@@ -510,7 +512,36 @@ neither arm reaches 160 turns gives 112 pairs and reductions of 16.08\% and
 remain in the primary totals; these checks describe concentration and robustness.
 
 \begin{figure}[tb]
-\centering\includegraphics[width=\linewidth]{resource_use.pdf}
+\centering\resizebox{\linewidth}{0.58935992\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{groupplot}[group style={group size=2 by 2,horizontal sep=0.67in,vertical sep=0.65in},width=2.58in,height=1.30in,scale only axis,w8axis,xmin=0,xmax=132,ymin=-0.65,ymax=1.65,xtick={0,50,100},ytick={0,1},yticklabels={Screenshot,DOM},xlabel={Screenshot = 100},xmajorgrids=true,ymajorgrids=false]
+\nextgroupplot[title={Actor + matching verifier}]
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=domred] coordinates {(92.2667240651,1)};
+\node[anchor=west,font=\scriptsize] at (axis cs:94.2667240651,1){43.06M};
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=screenorange] coordinates {(100.0000000000,0)};
+\node[anchor=west,font=\scriptsize] at (axis cs:102.0000000000,0){46.67M};
+\addplot[gray,dashed,thin] coordinates {(100,-0.5)(100,1.5)};
+\nextgroupplot[title={Actor + both verifiers}]
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=domred] coordinates {(89.5179518171,1)};
+\node[anchor=west,font=\scriptsize] at (axis cs:91.5179518171,1){75.34M};
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=screenorange] coordinates {(100.0000000000,0)};
+\node[anchor=west,font=\scriptsize] at (axis cs:102.0000000000,0){84.16M};
+\addplot[gray,dashed,thin] coordinates {(100,-0.5)(100,1.5)};
+\nextgroupplot[title={Actor only}]
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=domred] coordinates {(96.8503669680,1)};
+\node[anchor=west,font=\scriptsize] at (axis cs:98.8503669680,1){10.44M};
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=screenorange] coordinates {(100.0000000000,0)};
+\node[anchor=west,font=\scriptsize] at (axis cs:102.0000000000,0){10.78M};
+\addplot[gray,dashed,thin] coordinates {(100,-0.5)(100,1.5)};
+\nextgroupplot[title={Model turns}]
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=domred] coordinates {(85.5827134254,1)};
+\node[anchor=west,font=\scriptsize] at (axis cs:87.5827134254,1){2,416};
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=screenorange] coordinates {(100.0000000000,0)};
+\node[anchor=west,font=\scriptsize] at (axis cs:102.0000000000,0){2,823};
+\addplot[gray,dashed,thin] coordinates {(100,-0.5)(100,1.5)};
+\end{groupplot}
+\end{tikzpicture}%
+}
 \caption{Resource use on the matched panel. Each panel indexes the screenshot
 total to 100 and labels both recorded totals. Token scopes are actor plus
 matching verifier, actor plus both verifiers, and actor only, followed by model turns.}
@@ -530,7 +561,7 @@ reverses between driving arms in both views.
 View / driver & Screenshot loss & DOM loss & Gap: pp [95\% interval] \\
 \midrule
 Unscoped / DOM & 59/906 (6.51\%) & 29/906 (3.20\%) & $3.31\;[-2.35,\,8.79]$ \\
-Raw / Screenshot & 4/906 (0.44\%) & 30/906 (3.31\%) & $-2.87\;[-7.64,\,0.23]$ \\
+Unscoped / Screenshot & 4/906 (0.44\%) & 30/906 (3.31\%) & $-2.87\;[-7.64,\,0.23]$ \\
 Scope / DOM & 53/906 (5.85\%) & 7/906 (0.77\%) & $5.08\;[1.85,\,9.12]$ \\
 Scope / Screenshot & 4/906 (0.44\%) & 6/906 (0.66\%) & $-0.22\;[-1.32,\,0.76]$ \\
 \bottomrule
@@ -548,7 +579,34 @@ conditions on a selected evidence definition; it is not a prespecified claim
 of format dominance. Pooling also hides the driver-specific pattern.
 
 \begin{figure}[tb]
-\centering\includegraphics[width=\linewidth]{evidence_loss.pdf}
+\centering\resizebox{\linewidth}{0.40076756\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=0.68in},width=2.60in,height=1.80in,scale only axis,w8axis,xmin=-0.4,xmax=1.8,ymin=-0.3,ymax=12,xtick={0,1},xticklabels={DOM loss,Screenshot loss},ytick={0,3,6,9,12},ylabel={Criterion loss rate (\%)},ymajorgrids=true]
+\nextgroupplot[title={DOM-driven}]
+\addplot[only marks,mark=*,mark size=2.5pt,color=domred,mark options={draw=domred,fill=domred},error bars/.cd,y dir=both,y explicit,error bar style={line width=0.8pt}] table[x=x,y=y,y error minus=minus,y error plus=plus,row sep=crcr] {
+x y minus plus\\
+0 0.7726269316 0.7726269316 0.9533709109\\
+};
+\node[anchor=west,align=left,font=\scriptsize] at (axis cs:0.13,0.7726269316){0.77\%\\7/906};
+\addplot[only marks,mark=*,mark size=2.5pt,color=screenorange,mark options={draw=screenorange,fill=screenorange},error bars/.cd,y dir=both,y explicit,error bar style={line width=0.8pt}] table[x=x,y=y,y error minus=minus,y error plus=plus,row sep=crcr] {
+x y minus plus\\
+1 5.8498896247 3.1832229581 4.0351678465\\
+};
+\node[anchor=west,align=left,font=\scriptsize] at (axis cs:1.13,5.8498896247){5.85\%\\53/906};
+\nextgroupplot[title={Screenshot-driven}]
+\addplot[only marks,mark=*,mark size=2.5pt,color=domred,mark options={draw=domred,fill=domred},error bars/.cd,y dir=both,y explicit,error bar style={line width=0.8pt}] table[x=x,y=y,y error minus=minus,y error plus=plus,row sep=crcr] {
+x y minus plus\\
+0 0.6622516556 0.6622516556 1.0799086231\\
+};
+\node[anchor=west,align=left,font=\scriptsize] at (axis cs:0.13,0.6622516556){0.66\%\\6/906};
+\addplot[only marks,mark=*,mark size=2.5pt,color=screenorange,mark options={draw=screenorange,fill=screenorange},error bars/.cd,y dir=both,y explicit,error bar style={line width=0.8pt}] table[x=x,y=y,y error minus=minus,y error plus=plus,row sep=crcr] {
+x y minus plus\\
+1 0.4415011038 0.4415011038 0.8614304923\\
+};
+\node[anchor=west,align=left,font=\scriptsize] at (axis cs:1.13,0.4415011038){0.44\%\\4/906};
+\end{groupplot}
+\end{tikzpicture}%
+}
 \caption{Defined-counted-scope sensitivity within each driver's trajectories.
 Points label counted findings and rates; whiskers show paired task-and-trial
 95\% intervals. Colours identify the format losing evidence, not the driver.
@@ -596,7 +654,20 @@ complex recordings have four screenshot and six DOM losses. The criterion
 denominators per driver are 189, 204, 264 and 249 for easy through complex.
 
 \begin{figure}[tb]
-\centering\includegraphics[width=\linewidth]{difficulty_comparison.pdf}
+\centering\resizebox{\linewidth}{0.39721908\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=0.65in},width=2.65in,height=1.70in,scale only axis,w8axis,ybar,/pgf/bar width=10pt,xmin=0.5,xmax=4.5,xtick={1,2,3,4},xticklabels={Easy,Medium,Hard,Complex},ymin=0,ymajorgrids=true,nodes near coords,nodes near coords style={font=\scriptsize,rotate=90,anchor=west},point meta=explicit symbolic]
+\nextgroupplot[title={Actor + matching verifier},ylabel={Mean tokens per recording (thousands)},ymax=935.801250000,legend style={at={(0,1.24)},anchor=south west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot[fill=domred,draw=none] coordinates {(1,106.4334000000) [106.4] (2,375.4594000000) [375.5] (3,410.0543703704) [410.1] (4,649.4437037037) [649.4]};
+\addlegendentry{DOM}
+\addplot[fill=screenorange,draw=none] coordinates {(1,100.6130666667) [100.6] (2,376.7153333333) [376.7] (3,449.6070370370) [449.6] (4,748.6410000000) [748.6]};
+\addlegendentry{Screenshot}
+\nextgroupplot[title={Model turns},ylabel={Mean turns per recording},ymax=59.305555556,legend style={at={(0,1.24)},anchor=south west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot[fill=domred,draw=none] coordinates {(1,3.6666666667) [3.7] (2,22.8000000000) [22.8] (3,21.1111111111) [21.1] (4,38.9629629630) [39.0]};
+\addplot[fill=screenorange,draw=none] coordinates {(1,3.8000000000) [3.8] (2,24.9333333333) [24.9] (3,25.1851851852) [25.2] (4,47.4444444444) [47.4]};
+\end{groupplot}
+\end{tikzpicture}%
+}
 \caption{Mean actor-plus-matching-verifier tokens and model turns by difficulty.
 The same tasks and trials contribute to both arms within each category.
 Means use 30 recordings per easy/medium arm and 27 per hard/complex arm.}
@@ -604,7 +675,20 @@ Means use 30 recordings per easy/medium arm and 27 per hard/complex arm.}
 \end{figure}
 
 \begin{figure}[tb]
-\centering\includegraphics[width=\linewidth]{difficulty_evidence.pdf}
+\centering\resizebox{\linewidth}{0.40270801\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=0.65in},width=2.65in,height=1.70in,scale only axis,w8axis,ybar,/pgf/bar width=10pt,xmin=0.5,xmax=4.5,xtick={1,2,3,4},xticklabels={Easy,Medium,Hard,Complex},ymin=0,ymax=10.5,ytick={0,2,4,6,8,10},ylabel={Criterion loss rate (\%)},ymajorgrids=true,nodes near coords,nodes near coords style={font=\scriptsize},point meta=explicit symbolic]
+\nextgroupplot[title={DOM-driven},legend style={at={(0,1.24)},anchor=south west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot[fill=domred,draw=none] coordinates {(1,0.0000000000) [0] (2,0.0000000000) [0] (3,0.0000000000) [0] (4,2.8112449799) [7]};
+\addlegendentry{DOM loss}
+\addplot[fill=screenorange,draw=none] coordinates {(1,8.4656084656) [16] (2,4.4117647059) [9] (3,6.4393939394) [17] (4,4.4176706827) [11]};
+\addlegendentry{Screenshot loss}
+\nextgroupplot[title={Screenshot-driven},legend style={at={(0,1.24)},anchor=south west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot[fill=domred,draw=none] coordinates {(1,0.0000000000) [0] (2,0.0000000000) [0] (3,0.0000000000) [0] (4,2.4096385542) [6]};
+\addplot[fill=screenorange,draw=none] coordinates {(1,0.0000000000) [0] (2,0.0000000000) [0] (3,0.0000000000) [0] (4,1.6064257028) [4]};
+\end{groupplot}
+\end{tikzpicture}%
+}
 \caption{Defined-counted-scope sensitivity by difficulty and driver, with findings
 above bars. Dark red denotes DOM-format loss and orange screenshot-format loss.
 Each panel compares formats within its own recordings; zero bars do not imply
@@ -717,7 +801,22 @@ receives compact text plus executable references, or its screenshot; raw and
 readable DOM exports are private capture artifacts.
 
 \begin{figure}[tb]
-\centering\includegraphics[width=\linewidth]{representation_sizes.pdf}
+\centering\resizebox{\linewidth}{0.55361591\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{axis}[w8axis,width=4.65in,height=2.75in,scale only axis,xmin=0,xmax=270,ymin=-0.6,ymax=4.6,xtick={0,50,100,150,200,250},ytick={0,1,2,3,4},yticklabels={\texttt{screenshot.png},\texttt{dom\_model.txt},\texttt{dom\_model.json},\texttt{dom\_full.txt},\texttt{dom.json}},xlabel={Mean stored size (KiB)},xmajorgrids=true,ymajorgrids=false]
+\addplot[xbar,/pgf/bar width=13pt,fill=domred!65,draw=none] coordinates {(162.2573512626,4)};
+\node[anchor=west,font=\small] at (axis cs:165.2573512626,4){162.26};
+\addplot[xbar,/pgf/bar width=13pt,fill=domred!78,draw=none] coordinates {(37.2764057949,3)};
+\node[anchor=west,font=\small] at (axis cs:40.2764057949,3){37.28};
+\addplot[xbar,/pgf/bar width=13pt,fill=domred!90,draw=none] coordinates {(5.7141447133,2)};
+\node[anchor=west,font=\small] at (axis cs:8.7141447133,2){5.71};
+\addplot[xbar,/pgf/bar width=13pt,fill=domred,draw=none] coordinates {(4.4567725617,1)};
+\node[anchor=west,font=\small] at (axis cs:7.4567725617,1){4.46};
+\addplot[xbar,/pgf/bar width=13pt,fill=screenorange,draw=none] coordinates {(231.7438058409,0)};
+\node[anchor=west,font=\small] at (axis cs:234.7438058409,0){231.74};
+\end{axis}
+\end{tikzpicture}%
+}
 \caption{Mean stored KiB for five observation artifacts on a linear axis
 starting at zero. Every bar uses the same 5,236 paired states; labels retain
 mean values, and Table~\ref{tab:sizes} gives the median and p95.}
@@ -927,7 +1026,30 @@ recordings. Tokens use provider-reported totals, not rounded figure labels.}
 \end{table}
 
 \begin{figure}[htb]
-\centering\includegraphics[width=\linewidth]{turn_distributions.pdf}
+\centering\resizebox{\linewidth}{0.40593725\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{axis}[w8axis,width=6.05in,height=2.20in,scale only axis,xmin=0.5,xmax=4.5,ymin=0,ymax=215,xtick={1,2,3,4},xticklabels={Easy,Medium,Hard,Complex},ylabel={Model turns per recording},ymajorgrids=true,boxplot/draw direction=y,boxplot/box extend=0.27,legend style={at={(0.01,0.99)},anchor=north west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot+[boxplot prepared={lower whisker=2,lower quartile=2.0000000000,median=3.0000000000,upper quartile=5.7500000000,upper whisker=7,draw position=0.8300},draw=domred,fill=domred!22,forget plot] coordinates {};
+\addplot[only marks,mark=*,mark size=1.25pt,color=domred,opacity=0.72,] coordinates {(0.8505442531,2) (0.7954680071,2) (0.7611460286,4) (0.7574791453,4) (0.8769905359,6) (0.8919133366,2) (0.8459953664,2) (0.8644244841,3) (0.8365437487,3) (0.8952608636,6) (0.8773780331,2) (0.7554107750,2) (0.8836106415,7) (0.7600378363,6) (0.8644483170,7) (0.7813483431,2) (0.8844768384,2) (0.8362191830,3) (0.7999567836,3) (0.8184030832,6) (0.7592479507,2) (0.7736424915,2) (0.8555936622,4) (0.8520784267,5) (0.8473077667,7) (0.8125516331,2) (0.9045814904,2) (0.9021253008,3) (0.8578312977,3) (0.8525688914,6)};
+\addlegendentry{DOM}
+\addplot+[boxplot prepared={lower whisker=2,lower quartile=2.0000000000,median=3.0000000000,upper quartile=4.0000000000,upper whisker=7,draw position=1.1700},draw=screenorange,fill=screenorange!22,forget plot] coordinates {};
+\addplot[only marks,mark=square*,mark size=1.25pt,color=screenorange,opacity=0.72,] coordinates {(1.1982670096,2) (1.1533382136,2) (1.1152644758,4) (1.2032232510,3) (1.1738031484,8) (1.1415362813,3) (1.1678753038,2) (1.2284231752,3) (1.2351065274,3) (1.1486692795,6) (1.1807294746,2) (1.1432804087,2) (1.1841450045,5) (1.1456866838,3) (1.1537428501,8) (1.2285411528,4) (1.1290736390,2) (1.1884780717,3) (1.1076023015,3) (1.2198966221,6) (1.2130647461,2) (1.1309054164,2) (1.2264726346,4) (1.1037852052,4) (1.1454175591,9) (1.1175419200,4) (1.1625509050,2) (1.2144486405,3) (1.1295963313,3) (1.1028031952,7)};
+\addlegendentry{Screenshot}
+\addplot+[boxplot prepared={lower whisker=8,lower quartile=12.0000000000,median=17.0000000000,upper quartile=22.7500000000,upper whisker=30,draw position=1.8300},draw=domred,fill=domred!22,forget plot] coordinates {};
+\addplot[only marks,mark=*,mark size=1.25pt,color=domred,opacity=0.72,forget plot,] coordinates {(1.8156827760,19) (1.7847769567,22) (1.7686129568,11) (1.8420498579,11) (1.7998044199,9) (1.8557992317,22) (1.7849273166,77) (1.8963169666,21) (1.8097665252,23) (1.7708242919,25) (1.8493662227,13) (1.8940731830,21) (1.8210565732,12) (1.8981885741,11) (1.8299843721,8) (1.8187842937,14) (1.8480320178,97) (1.9042644758,28) (1.8973415512,14) (1.8240067709,29) (1.8686593268,14) (1.8296134043,21) (1.8343968240,12) (1.8728678551,11) (1.8171983774,8) (1.8651725358,14) (1.8616714317,30) (1.8948089530,17) (1.7722398950,17) (1.8643522676,53)};
+\addplot+[boxplot prepared={lower whisker=10,lower quartile=12.0000000000,median=16.5000000000,upper quartile=24.7500000000,upper whisker=40,draw position=2.1700},draw=screenorange,fill=screenorange!22,forget plot] coordinates {};
+\addplot[only marks,mark=square*,mark size=1.25pt,color=screenorange,opacity=0.72,forget plot,] coordinates {(2.2341135893,140) (2.2401889285,24) (2.0972059457,16) (2.2245460135,11) (2.2421792560,12) (2.2385815269,21) (2.1173146018,10) (2.2408943221,84) (2.2284903334,15) (2.2183560741,23) (2.1669981886,38) (2.1298559379,27) (2.2152820868,19) (2.2335295240,12) (2.1349195408,12) (2.1758401611,15) (2.1614129243,10) (2.2346525974,40) (2.1010766067,18) (2.2048009293,16) (2.1871559870,20) (2.0992548048,25) (2.2028829659,12) (2.0973987594,14) (2.2086926504,11) (2.1719138085,14) (2.2343656331,10) (2.1049123745,36) (2.2211975919,17) (2.1050035013,26)};
+\addplot+[boxplot prepared={lower whisker=8,lower quartile=11.5000000000,median=15.0000000000,upper quartile=28.0000000000,upper whisker=46,draw position=2.8300},draw=domred,fill=domred!22,forget plot] coordinates {};
+\addplot[only marks,mark=*,mark size=1.25pt,color=domred,opacity=0.72,forget plot,] coordinates {(2.8066464968,38) (2.8195448098,34) (2.8999093121,11) (2.8393347763,11) (2.7938296890,12) (2.7912513571,25) (2.8882177481,75) (2.7888804143,23) (2.7736832059,15) (2.7982496136,33) (2.8429184597,14) (2.8381135753,13) (2.8764566164,11) (2.8390713928,8) (2.7982631822,17) (2.8169344514,46) (2.8777181456,10) (2.8489759694,15) (2.8988616464,19) (2.8104106617,13) (2.8378917266,13) (2.8440886302,10) (2.8822436812,13) (2.7768210307,33) (2.8159765505,31) (2.8914938442,9) (2.7614600333,18)};
+\addplot+[boxplot prepared={lower whisker=6,lower quartile=12.0000000000,median=21.0000000000,upper quartile=36.0000000000,upper whisker=62,draw position=3.1700},draw=screenorange,fill=screenorange!22,forget plot] coordinates {};
+\addplot[only marks,mark=square*,mark size=1.25pt,color=screenorange,opacity=0.72,forget plot,] coordinates {(3.2184059420,38) (3.1573076056,10) (3.2194705978,21) (3.0964931841,9) (3.1497569237,6) (3.1067945056,18) (3.1928921865,40) (3.1360773648,27) (3.2003978106,34) (3.2365702140,46) (3.1140225653,51) (3.2247167443,21) (3.1039196227,9) (3.1521155762,13) (3.1594661092,17) (3.1683274320,62) (3.2414693483,23) (3.2113536782,41) (3.1413286044,32) (3.1354755178,10) (3.2244680306,19) (3.2271960759,9) (3.1716059758,11) (3.1466443596,16) (3.2442376022,54) (3.1423915318,15) (3.1224068568,28)};
+\addplot+[boxplot prepared={lower whisker=9,lower quartile=19.0000000000,median=24.0000000000,upper quartile=48.5000000000,upper whisker=59,draw position=3.8300},draw=domred,fill=domred!22,forget plot] coordinates {};
+\addplot[only marks,mark=*,mark size=1.25pt,color=domred,opacity=0.72,forget plot,] coordinates {(3.8870147182,40) (3.8768503097,39) (3.8551834108,48) (3.8987620448,52) (3.8938571866,24) (3.8672372755,17) (3.8841052114,99) (3.7920720110,19) (3.7761869835,11) (3.8555092774,37) (3.8621927805,59) (3.7800579393,22) (3.8143335910,10) (3.8915383649,22) (3.8392101151,17) (3.8417503872,200) (3.7841194659,24) (3.8339033373,9) (3.8335152091,49) (3.7683403460,59) (3.9022914040,19) (3.8407093401,32) (3.7559613324,24) (3.8708973802,16) (3.9017398571,55) (3.8434805042,24) (3.8029522454,25)};
+\addplot+[boxplot prepared={lower whisker=13,lower quartile=21.0000000000,median=30.0000000000,upper quartile=53.0000000000,upper whisker=94,draw position=4.1700},draw=screenorange,fill=screenorange!22,forget plot] coordinates {};
+\addplot[only marks,mark=square*,mark size=1.25pt,color=screenorange,opacity=0.72,forget plot,] coordinates {(4.1231261574,199) (4.1958789951,29) (4.1242661098,20) (4.1816531839,70) (4.1853358765,25) (4.2393634640,30) (4.1058397898,104) (4.1699959235,27) (4.2066146219,13) (4.1215840111,94) (4.1532100098,56) (4.1044343248,21) (4.2038821296,14) (4.1081651830,26) (4.1542637563,19) (4.2260283947,31) (4.1658450505,45) (4.2318932900,13) (4.2098875677,89) (4.2322985940,50) (4.1141104514,21) (4.1060344358,137) (4.1055489380,17) (4.2253281442,28) (4.1901104969,31) (4.1694857541,37) (4.1195315124,35)};
+\end{axis}
+\end{tikzpicture}%
+}
 \caption{Recording-level turn distributions by difficulty and arm. Every point
 is retained. Boxes show medians and interquartile ranges; whiskers extend to
 observed values within $1.5$ times the interquartile range. The maximum is

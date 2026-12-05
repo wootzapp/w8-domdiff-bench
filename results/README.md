@@ -55,9 +55,12 @@ additional identification. SVG and PNG versions contain the same measurements.
 
 ## Paper
 
-The [paper PDF](paper/browser_observations_paper.pdf),
-[LaTeX source](paper/browser_observations_paper.tex) and
-[figure PDFs](paper/browser_observations_figures/) form the source bundle.
+The [paper PDF](paper/browser_observations_paper.pdf) and
+[self-contained LaTeX source](paper/browser_observations_paper.tex) include all
+figures. The source draws graphs with PGFplots and TikZ; it requires no separate
+image files. The [figure PDFs](paper/browser_observations_figures/) provide
+individual vector exports. On Overleaf, select the source as the main document
+and use XeLaTeX.
 With Tectonic installed, build it from the repository root:
 
 ```bash
