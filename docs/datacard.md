@@ -96,6 +96,7 @@ schema and export reference.
 | Raw DOM budgets | 7,000 nodes and 200,000 requested text characters by default. The aggregate text threshold can mark overflow rather than make every projection an exact slice. |
 | Browser text fields | Direct text up to 240 characters, subtree text up to 500 and selected attribute values up to 160, subject to browser selection and truncation rules. |
 | Full text projection | `dom_full.txt` renders the captured viewport-scoped snapshot, with a default 1,200-character display cap per field. It is not an unbounded whole-page dump and is not the actor observation. |
+| Compact projection boundary | Browser-side table-cell text can be truncated at 180 characters, and table coverage can omit nested body text from DOM-model. NPS/Bodie Island examples expose this upstream projection issue; the raw/full DOM and Python text renderer are distinct. A browser-side correction remains open. |
 | Screenshot identity | The actor image is the saved PNG, verified against viewport dimensions. |
 | Empty export | A valid observation with the marker in model text and raw statistics retained; a captured screenshot plus the empty DOM export is paired-complete. |
 | Private readiness metadata | Target/frame/loader identity, MIME type, readiness state and wait duration. None becomes actor context or feedback. |

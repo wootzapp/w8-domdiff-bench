@@ -198,7 +198,10 @@ and 200,000 requested aggregate text characters; the aggregate threshold can
 flag overflow without making every field a strict slice. `dom_full.txt` is a
 detailed rendering of that bounded snapshot. `ChromiumRL.getModelDOM` organizes
 its content into `dom_model.json`, and the text renderer creates
-`dom_model.txt`.
+`dom_model.txt`. Browser-side table-cell clipping at 180 characters and coverage
+marking can omit nested article text, as in NPS/Bodie Island captures. This
+upstream compact-projection issue is distinct from full-DOM availability and
+Python text rendering; its browser-side correction remains open.
 
 Stored model DOM retains the browser's identifiers. Actor-facing text masks
 numeric ChromiumRL IDs and filters inactive targeting/scroll instructions so
@@ -251,3 +254,8 @@ the same tasks across both arms and selected trials as their primary cohort.
 Completion and pass@k remain diagnostics. Aggregation exposes unmatched arms,
 cohort membership and usage coverage. See the
 [evaluation protocol](evaluation-protocol.md) for metric definitions and the [recording guide](recordings.md) for artifact fields.
+
+Human validation annotations enter offline loss aggregation with the same recording
+and finding bindings as category annotations. Original automated responses remain
+intact; the [evaluation protocol](evaluation-protocol.md#human-validation-of-evidence)
+defines reported labels and provenance.

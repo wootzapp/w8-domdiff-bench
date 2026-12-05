@@ -224,7 +224,11 @@ Comparison reports category counts separately by driving arm and lost format
 for each comparison cohort.
 Unannotated findings remain `Unclassified` and keep their loss flags and
 denominators. Source judgments remain intact; annotations select counted findings without model calls.
-All audited frozen criteria remain in the rate denominators.
+All audited frozen criteria remain in the rate denominators. The released
+seven-type scope is an outcome-informed exploratory subanalysis; the
+[annotation provenance](evidence-categories.md#annotation-provenance) distinguishes
+its AI-assigned categories from independent human validation. Raw source values
+and counted values are reported together.
 
 
 Each final actor recording in each trial receives both auxiliary verifiers and
@@ -405,6 +409,14 @@ Intervals describe sampling uncertainty with audit labels held fixed; they do
 not measure judgment error. Relative-reduction resamples with zero screenshot
 loss are undefined and counted separately.
 
+Paired efficiency intervals draw tasks and then trials within tasks, preserving
+DOM/screenshot pairs and aggregating their usage before calculating the ratio
+of totals (20,000 draws, seed 0). Median pair reductions and turn-win/tie counts
+are separate distribution summaries. Both-successful, largest-gap and symmetric
+≥160-turn views are diagnostics; the full matched panel retains long trajectories
+and is not selected by completion outcomes. Their intervals and conditional
+views do not account for task selection or validate equal task quality.
+
 Measured collection tables are in the [results](../results/README.md).
 
 Completion labels are success, failure, uncertain and ungraded. Uncertain and
@@ -516,3 +528,15 @@ Costs use standard request rates and keep actor spending separate. Every paid
 attempt stays in its stage's usage and cost stream. Missing usage prevents an
 exact total; known spending remains a labelled lower bound. Pricing is defined
 in [run_metrics.py](../w8bench/verifier/run_metrics.py).
+
+### Human validation of evidence
+
+Recorded human decisions take precedence for the corresponding criterion and
+format in reported loss counts. The annotation binds the decision to the run,
+profile, recording and original finding; it requires `human_source_loss`,
+`human_validator` and `human_rationale`. Original automated audit responses remain
+intact. `source_evidence_audit` reports unscoped decisions, `evidence_audit` applies
+the counted scope, and `automated_source_evidence_audit` retains automated values.
+The same decisions apply to tables, category exports and bootstrap resamples.
+Human validation by the study author covers two no-loss decisions on DOM task_36
+criterion 7 in run1 and run2; broader independent validation is incomplete.

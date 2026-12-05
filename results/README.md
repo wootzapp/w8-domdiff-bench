@@ -11,7 +11,8 @@ The [project README](../README.md) provides the broader study and related work.
 |---|---|
 | [Recording metrics](recording_metrics.tsv) | Task, arm and trial usage, model turns and comparison-cohort membership. |
 | [Observation sizes](representation_sizes.tsv) | Per-arm and pooled artifact counts, stored bytes, means, medians and percentiles. |
-| [Evidence categories](evidence_categories.tsv) | All 72 counted primary source-loss annotations, finding identities and rationale. |
+| [Evidence categories](evidence_categories.tsv) | All 70 counted primary source-loss annotations, finding identities and rationale. |
+| [Evidence sensitivity](evidence_sensitivity.tsv) | Unscoped and defined-scope counts, rates and affected-task/criterion-label coverage, including each leave-one-task-out view. |
 | [Full summary](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/summary.json) | Unrounded measurements, comparison cohorts and coverage. |
 | [Criterion results](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/criterion_results.tsv) | Original source-loss and verifier-miss flags, plus the counted loss flags used by the metric. |
 | [Difficulty metrics](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/difficulty_metrics.tsv) | Per-category token scopes, turns and evidence rates. |
@@ -19,10 +20,15 @@ The [project README](../README.md) provides the broader study and related work.
 | [Dataset artifacts](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks) | Catalog, frozen rubrics, recordings, paired trajectories and evaluations. |
 
 Token scopes appear in actor-plus-matching-verifier, actor-plus-both-verifiers,
-then actor-only order. The report states each cohort and denominator.
+then actor-only order. The report retains the full matched cohort, paired
+efficiency intervals and completion/outlier diagnostics. It presents unscoped reported losses
+alongside the outcome-informed defined-scope sensitivity, with annotation
+provenance and independent validation status explicit.
 
 In `criterion_results.tsv`, `screenshot_evidence_loss` and
-`dom_model_evidence_loss` retain the source audit flags.
+`dom_model_evidence_loss` retain the automated source audit flags.
+`screenshot_reported_source_loss` and `dom_model_reported_source_loss` apply
+recorded human decisions; human-decision and validator columns retain provenance.
 `screenshot_counted_loss` and `dom_model_counted_loss` identify findings of the
 [counted evidence types](../docs/evidence-categories.md#categories) used by the
 reported rates. Recording and difficulty tables use the counted metric, while
@@ -47,6 +53,18 @@ additional identification. SVG and PNG versions contain the same measurements.
 | Paired-state coverage | [SVG](../docs/assets/evaluations/capture_coverage.svg) | [PNG](../docs/assets/evaluations/capture_coverage.png) |
 | Stored observation sizes | [SVG](../docs/assets/evaluations/representation_sizes.svg) | [PNG](../docs/assets/evaluations/representation_sizes.png) |
 
+## Paper
+
+The [paper PDF](paper/browser_observations_paper.pdf),
+[LaTeX source](paper/browser_observations_paper.tex) and
+[figure PDFs](paper/browser_observations_figures/) form the source bundle.
+With Tectonic installed, build it from the repository root:
+
+```bash
+cd results/paper
+tectonic browser_observations_paper.tex
+```
+
 ## Method and reproduction
 
 The [runbook](../docs/runbook.md#compare-recorded-runs) gives the offline
@@ -54,3 +72,7 @@ aggregation command. The [evaluation protocol](../docs/evaluation-protocol.md)
 defines validation and accounting, the [datacard](../docs/datacard.md) defines
 settings, and the [architecture](../docs/architecture.md) describes the pipeline
 and representation history.
+
+Summary files contain aggregate metrics, coverage and source identities. Detailed
+state receipts and citation diagnostics reside in the recording and evaluation
+artifacts; recording and criterion tables provide their task/arm/trial identities.

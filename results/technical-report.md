@@ -81,12 +81,12 @@ Token results appear in this order: actor plus matching verifier, actor plus
 both verifiers, then actor only. Completion, inventory, adjudication, rubric
 preparation and technical-attempt costs are separately accounted overhead.
 
-For responses with known input `p_j` and output `q_j`, tokens per turn use their
-respective known-usage response sets `J_i^p` and `J_i^q`:
+For responses with known input `x_j` and output `y_j`, tokens per turn use their
+respective known-usage response sets `J_i^x` and `J_i^y`:
 
 ```math
-\overline p_i=\frac{\sum_{j\in J_i^p}p_j}{|J_i^p|},\qquad
-\overline q_i=\frac{\sum_{j\in J_i^q}q_j}{|J_i^q|}.
+\overline x_i=\frac{\sum_{j\in J_i^x}x_j}{|J_i^x|},\qquad
+\overline y_i=\frac{\sum_{j\in J_i^y}y_j}{|J_i^y|}.
 ```
 
 Missing usage remains unknown; an empty known-usage set has no mean. Cached input
@@ -107,13 +107,17 @@ total by its recording count. Ratio heatmaps show `X_D / X_S` on a
 
 ### Directional evidence loss
 
-The metric counts exact text and values, URLs, control states, table entries,
-label–value links, coverage records and operative rules or conditions, using
-the same scope in both formats. Source audit judgments remain intact; report
-annotations identify the counted findings. All audited frozen criteria remain
-in the denominator.
-The criterion export preserves source flags in `screenshot_evidence_loss` and
-`dom_model_evidence_loss`; `screenshot_counted_loss` and
+An exploratory defined-scope metric counts exact text and values, URLs, control states, table entries,
+label–value links, capture omissions and operative rules or conditions, using
+the same scope in both formats. Original automated audit responses remain intact. Reported flags use recorded human decisions where available and automated decisions otherwise; category annotations identify the counted findings. All audited frozen criteria remain
+in the denominator. An AI assistant assigned categories after outcomes and audit
+findings were visible, without separate paid annotation calls. They are not
+blinded human labels or a prespecified classification. The 52 outside-scope
+assignments comprise six screenshot-side and 46 DOM-side findings concerning
+definitions, causal explanations and methodological qualifications. Broader independent
+validation is incomplete; unscoped reported values accompany this sensitivity.
+The criterion export preserves automated flags in `screenshot_evidence_loss` and
+`dom_model_evidence_loss`, reported source flags and human decisions separately; `screenshot_counted_loss` and
 `dom_model_counted_loss` contain the indicators used in the formulas below.
 
 For criterion `c`, let `I_c` contain its required evidence items. For fully
@@ -121,7 +125,8 @@ annotated comparisons, let `h_{t,r,a,c,m}` be one when the source finding's prim
 annotation meets a counted evidence type. Availability
 `A(t,r,a,c,u,m)` is one when item `u` is supported at the criterion's required
 specificity by format `m`, including the shared task, executed-action history and
-verified URL timeline. Directional loss is
+verified URL timeline. The unscoped view sets `h = 1`; the defined-scope view uses
+the annotation indicator. Directional loss in either stated view is
 
 ```math
 \ell_{t,r,a,c,S}=h_{t,r,a,c,S}\,\mathbf1\{\exists u\in I_c:
@@ -186,25 +191,80 @@ only from the undefined relative-reduction calculation.
 identifies DOM and orange identifies screenshots throughout the paired charts.*
 
 Mean turns per recording are 21.19 for DOM and 24.76 for screenshots. Mean actor
-usage per turn is higher for DOM, 4,321.53 versus 3,818.76 tokens. Fewer turns and
-lower mean token use per turn therefore describe different effects. Trial 2 has
+usage per turn is higher for DOM, 4,321.53 versus 3,818.76 tokens. Execution length and per-turn
+context therefore describe different effects. Trial 2 has
 slightly more DOM turns, although the aggregate across trials favours DOM.
+
+### Actor and matching-verifier decomposition
+
+| Arm | Actor tokens | Matching-verifier tokens | Captured states | Matching-verifier tokens per captured state |
+|---|---:|---:|---:|---:|
+| DOM | 10,440,825 | 32,622,407 | 2,413 | 13,519.44 |
+| Screenshot | 10,780,367 | 35,892,182 | 2,823 | 12,714.20 |
+
+Matching-verifier usage supplies 90.59% of the net matching-inclusive saving.
+DOM retains fewer states but has a higher aggregate verifier-token/state ratio.
+The ratio includes global stages and selection, so it is descriptive, not a
+marginal per-state cost or a causal attribution to shorter trajectories.
+
+### Distribution and diagnostic comparisons
+
+| Measurement | Observed DOM reduction | Paired 95% interval |
+|---|---:|---:|
+| Actor + matching verifier | 7.73% | −15.18% to 24.78% |
+| Actor + both verifiers | 10.48% | −9.90% to 25.97% |
+| Actor only | 3.15% | −33.70% to 28.20% |
+| Model turns | 14.42% | −23.40% to 39.05% |
+
+These are 20,000 paired task-then-trial draws (seed 0), with both arms kept
+together before recomputing the ratio of totals. All intervals include zero.
+Median paired reductions are 2.11% for matching-verifier tokens and 5.74% for
+turns; DOM has fewer turns in 59 pairs, screenshots in 30, with 25 ties.
+
+| Diagnostic view | Pairs | DOM turn reduction | DOM matching-token reduction |
+|---|---:|---:|---:|
+| Full matched panel | 114 | 14.42% | 7.73% |
+| Both completion grades successful | 88 | 14.55% | 4.93% |
+| Outside the three largest positive turn gaps | 111 | 0.94% | −0.36% |
+| Neither arm reaches 160 turns | 112 | 16.08% | 8.90% |
+
+The three largest positive pairs contribute 385 of the 407 net saved turns
+(94.6%). Their long screenshot trajectories are legitimate costs and remain in
+the main panel. The ≥160-turn view applies the same threshold to both arms;
+no retained run ended by the turn cap, although some reached 199 or 200 responses.
+These diagnostics do not replace the full totals.
+
+Completion labels on the matched panel are 95 success / 18 failure / one
+uncertain for DOM and 98 / 15 / one for screenshots. In the 88 jointly successful
+pairs, DOM uses 9.26% fewer actor-plus-both-verifiers tokens but 1.48% more
+actor-only tokens. Completion-conditioned analysis is diagnostic and does not
+establish equivalent answer quality.
 
 ## Evidence retention
 
-| Driving arm | Audited criteria | Screenshot loss | DOM loss | Screenshot-minus-DOM gap, 95% interval |
-|---|---:|---:|---:|---:|
-| DOM | 906 | 55 (6.07%) | 7 (0.77%) | 1.95 to 9.47 percentage points |
-| Screenshot | 906 | 4 (0.44%) | 6 (0.66%) | −1.32 to 0.76 percentage points |
+| Evidence view | Driving arm | Criteria | Screenshot loss | DOM loss | Gap 95% interval (pp) |
+|---|---|---:|---:|---:|---:|
+| Unscoped evidence | DOM | 906 | 59 (6.51%) | 29 (3.20%) | −2.35 to 8.79 |
+| Unscoped evidence | Screenshot | 906 | 4 (0.44%) | 30 (3.31%) | −7.64 to 0.23 |
+| Defined counted scope | DOM | 906 | 53 (5.85%) | 7 (0.77%) | 1.85 to 9.12 |
+| Defined counted scope | Screenshot | 906 | 4 (0.44%) | 6 (0.66%) | −1.32 to 0.76 |
 
 ![Directional loss rates and paired uncertainty by driving arm.](../docs/assets/evaluations/evidence_loss_intervals.svg)
 
-*Each panel compares formats within that driver's recordings. Whiskers show
+*The figure shows the defined-counted-scope sensitivity within each driver's recordings. Whiskers show
 95% task-and-trial intervals with saved audit labels fixed.*
 
+Unscoped evidence gives pooled losses of 63 screenshots (3.48%) and 59 DOM
+(3.26%) per 1,812 criterion observations, a 6.35% relative DOM reduction. Both unscoped
+gap intervals include zero. The defined scope gives 57 and 13 (77.19% reduction).
+Its intervals condition on the outcome-informed scope assignments and do not
+adjust for their selection or annotation error. The [evidence sensitivity table](evidence_sensitivity.tsv)
+retains both views and every leave-one-task-out calculation, with affected-task
+and distinct task/criterion-label counts. Distinct labels are not independent facts.
+
 The lower-loss point estimate reverses between drivers. Pooling drivers gives
-59 screenshot losses (3.26%) and 13 DOM losses (0.72%) among 1,812 criterion
-observations, a relative DOM reduction of 77.97%; this pooled value obscures the
+57 screenshot losses (3.15%) and 13 DOM losses (0.72%) among 1,812 criterion
+observations, a relative DOM reduction of 77.19%; this pooled value obscures the
 driver-specific pattern. The DOM-driven gap interval is positive, while the
 screenshot-driven interval includes zero. These observations concern the counted
 evidence types and configured pipeline; they do not establish a population-level
@@ -217,7 +277,7 @@ format ranking or verifier accuracy.
 | Easy | 30 | −5.78% | 3.51% | 189 | 16 / 0 | 0 / 0 |
 | Medium | 30 | 0.33% | 8.56% | 204 | 9 / 0 | 0 / 0 |
 | Hard | 27 | 8.80% | 16.18% | 264 | 17 / 0 | 0 / 0 |
-| Complex | 27 | 13.25% | 17.88% | 249 | 13 / 7 | 4 / 6 |
+| Complex | 27 | 13.25% | 17.88% | 249 | 11 / 7 | 4 / 6 |
 
 ![Token means and model turns by task difficulty.](../docs/assets/evaluations/difficulty_tokens_turns.svg)
 
@@ -225,12 +285,13 @@ format ranking or verifier accuracy.
 show matching-verifier, both-verifiers and actor-only scopes before model turns.*
 
 Easy DOM recordings use more matching-verifier tokens despite fewer turns.
+Actor-only DOM usage is higher for easy (11.23%) and medium (10.94%) tasks.
 Medium matching-token totals are nearly equal; hard and complex tasks show larger
 DOM reductions. Each difficulty shares the same execution cap.
 
 ![Evidence loss by difficulty, driver and saved format.](../docs/assets/evaluations/category_evidence_loss.svg)
 
-*Within each category, driver labels identify which agent chose the trajectory;
+*The defined-counted-scope sensitivity retains each difficulty and driver;
 colours identify the representation losing criterion-required evidence.*
 
 ## Stored observation sizes
@@ -281,14 +342,23 @@ directional-loss decisions. There are no missing-format gaps on this panel.
 *The left panel shows eligible shares; the right shows excluded navigation-state
 counts without truncating their scale.*
 
-Each of the 72 counted criterion/format findings has a primary category.
+Each of the 70 counted criterion/format findings has a primary category.
 The findings comprise 30 exact-text/value losses, three table-entry losses, six
-whole-section omissions and 33 rule/condition losses. Categories describe the
+capture omissions and 31 rule/condition losses. Categories describe the
 missing information, not independent browser faults.
 
-Rules and conditions account for 31 screenshot losses and two DOM losses across
-seven tasks. Football restart rules (`task_30`) contribute 11 screenshot findings,
-and museum reuse policies (`task_36`) contribute seven; the remaining 13 span
+In the defined scope, DOM-driven screenshot findings affect 15 tasks and 31
+distinct task/criterion labels, while DOM findings affect four tasks and five
+labels. Screenshot-driven findings affect two tasks and three labels per format.
+`task_30`, `task_10` and `task_36` contribute 25 of 53 DOM-driven screenshot
+findings. `task_38` criterion 5 contributes six DOM findings across six records;
+without that task, screenshot/DOM counts are 51/4 under the DOM driver and 4/3
+under the screenshot driver. This is diagnostic; repeated labels and records are
+not independent omissions.
+
+Rules and conditions account for 29 screenshot losses across seven tasks and
+two DOM losses on `task_32` and `task_36`, giving eight tasks across formats. Football restart rules (`task_30`) contribute 11 screenshot findings,
+and museum reuse policies (`task_36`) contribute five; the remaining 13 span
 trail access, WCAG exceptions, database export restrictions, deposit insurance and
 baggage conditions. The common mechanisms are viewport cutoffs and collapsed
 sections whose text remains present in the DOM. The [category table](evidence_categories.tsv)
@@ -296,16 +366,19 @@ provides each assignment, its rationale and its source audit.
 
 ![Evidence-loss categories by driving arm and format.](../docs/assets/evaluations/evidence_loss_categories.svg)
 
-*Both formats use the same category vocabulary. All 72 counted findings have descriptive
+*Both formats use the same category vocabulary. All 70 counted findings have descriptive
 annotations; zero-count categories remain visible. A category does not alter a saved loss flag.*
 
-Two saved findings—run1 and run2, DOM arm, task_36, criterion 7—have positive
-screenshot-loss flags but explanations stating that the visible evidence suffices
-for the same criterion. The totals retain the saved flags; these conflicts limit
-the automated judgments.
+Human validation by the study author covers two criterion/format decisions: run1 and run2, DOM arm, task_36, zero-based criterion 7. Both have no decision-essential evidence loss. Reported flags use the human decision where available and the automated decision otherwise. Original automated responses and human validation records are retained separately. The broader validation sample is incomplete.
 Inventory and adjudication receive native judgments and can share anchoring
-errors. Independent correctness labels and complete blinded review are not
+errors. Independent correctness labels and complete blinded human validation are not
 established by these results.
+
+NPS/Bodie Island captures expose a compact-projection boundary: browser-side
+table-cell clipping at 180 characters and coverage marking can omit article
+text that survives in the structured/full DOM. This is upstream of the Python
+text renderer. The existing observations remain the measured interface; a
+browser-side correction is open and has not been applied to these recordings.
 
 Sequential capture, viewport selection, compact text projection and screenshot
 resolution affect coverage. PDFs can supply a valid empty DOM observation while

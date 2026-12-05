@@ -16,6 +16,17 @@ criteria can depend on the same missing fact; these remain separate criterion
 observations, not independent missing facts. A criterion can lose different
 evidence in both formats and receive a different category on each side.
 
+## Annotation provenance
+
+The released categories were assigned by an AI assistant after the task outcomes
+and audit findings were visible. They are not blinded human annotations or a
+prespecified taxonomy and used no separate paid annotation calls. The seven-type
+scope is an outcome-informed exploratory subanalysis. Original automated flags remain
+available alongside counted flags; full criterion denominators apply to both.
+The 52 outside-scope assignments comprise six screenshot-side and 46 DOM-side
+findings concerning definitions, causal explanations and methodological qualifications.
+Human validation by the study author covers two criterion/format decisions: run1 and run2, DOM task_36, criterion 7. Both have no decision-essential evidence loss. The broader independent validation sample is incomplete.
+
 ## Categories
 
 The following evidence types define the metric's scope. Categorize the required
@@ -63,7 +74,7 @@ loss findings for the primary `matched_tasks` cohort to
 `evidence_categories.tsv`. `available_evidence_categories.tsv` retains findings
 from the available accepted audits in its coverage view; technical final
 recordings remain outside the main comparison denominators. Without an annotation,
-a finding stays `Unclassified`; its loss still counts. Review those rows and
+a finding stays `Unclassified`; its loss still counts. Assess those rows and
 place each task's annotations beside its audit, then repeat comparison. Duplicate, stale or
 mismatched annotations are rejected. A finding outside the counted types uses
 `Outside scope` in its source annotation; category exports contain counted
@@ -74,3 +85,14 @@ Comparison writes category counts per cohort, actor arm and representation to
 finding's identity and rationale. Report labelled and `Unclassified` counts
 together; a category count does not count independent facts. Keep primary and
 Pro annotations in their respective profile folders.
+
+## Human validation
+
+A human-validated decision uses the same recording, criterion and source finding
+identity as its annotation. Optional `human_source_loss` (`true` or `false`),
+`human_validator` and `human_rationale` columns record the decision and its author.
+A decision requires all three fields and takes precedence in reported loss
+counts. Source audit JSON remains immutable. Unscoped source metrics include
+these decisions; `automated_source_evidence_audit` retains the automated counts.
+Criterion exports retain original flags, reported source flags and counted flags
+separately. Category annotations and human decisions serve distinct purposes.
