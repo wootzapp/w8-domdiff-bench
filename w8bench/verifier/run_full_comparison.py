@@ -384,6 +384,41 @@ def _report_markdown(summary, pairs, reports):
             value = totals[scope]["total_tokens"]
             values.append(str(value["reported_tokens"]) if value["coverage"] == "complete" else f"≥ {value['reported_tokens']}" if value["reported_tokens"] is not None else "unknown")
         lines.append(f"| {mode} | {row['actor_turns']} | {' | '.join(values)} |")
+    diagnostics = primary.get("efficiency_diagnostics")
+    if diagnostics:
+        lines += ["", "## Paired efficiency diagnostics", "",
+            "The full matched panel is primary. Completion-conditioned and turn-threshold comparisons are descriptive sensitivities; expensive trajectories remain in the primary totals.", "",
+            "| Scope | DOM reduction | 95% paired interval | Median DOM/screenshot ratio | DOM fewer / tied / screenshot fewer |",
+            "|---|---:|---|---:|---:|"]
+        for scope in diagnostics["scope_order"]:
+            value = diagnostics["primary"]["scopes"][scope]
+            reduction = value["dom_reduction_fraction"]
+            interval = value["confidence_interval"]["dom_reduction_fraction"]
+            ratio = value["median_paired_dom_to_screenshot_ratio"]
+            lines.append(f"| {scope} | " + (f"{reduction:.2%}" if reduction is not None else "unavailable")
+                + " | " + (f"{interval[0]:.2%} to {interval[1]:.2%}" if interval is not None else "unavailable")
+                + " | " + (f"{ratio:.4f}" if ratio is not None else "unavailable")
+                + f" | {value['dom_fewer_pairs']} / {value['tied_pairs']} / {value['screenshot_fewer_pairs']} |")
+        lines += ["", "Positive reductions favour DOM; negative reductions favour screenshots. Intervals resample tasks and paired trials with both actor arms kept together. Missing paired usage remains unavailable.", "",
+            "| DOM completion / screenshot completion | Success | Failure | Uncertain | Ungraded |",
+            "|---|---:|---:|---:|---:|"]
+        for verdict, values in diagnostics["completion_matrix"].items():
+            lines.append(f"| {verdict} | " + " | ".join(str(values[key]) for key in ("success", "failure", "uncertain", "ungraded")) + " |")
+        common = diagnostics["common_success"]
+        lines += ["", f"Both independently graded arms succeed in {common['pairs']} matched pairs.", "",
+            "| Common-success scope | DOM | Screenshot | DOM reduction |", "|---|---:|---:|---:|"]
+        for scope in diagnostics["scope_order"]:
+            value = common["scopes"][scope]
+            reduction = value["dom_reduction_fraction"]
+            lines.append(f"| {scope} | {value['dom'] if value['dom'] is not None else 'unavailable'} | "
+                f"{value['screenshot'] if value['screenshot'] is not None else 'unavailable'} | "
+                + (f"{reduction:.2%}" if reduction is not None else "unavailable") + " |")
+        lines += ["", "| Exclude a pair when either arm reaches this many turns | Retained pairs | Matching-token DOM reduction |",
+            "|---|---:|---:|"]
+        for threshold, value in diagnostics["turn_threshold_sensitivity"].items():
+            reduction = value["scopes"]["actor_plus_matching_verifier"]["dom_reduction_fraction"]
+            lines.append(f"| ≥ {threshold} | {value['pairs']} | "
+                + (f"{reduction:.2%}" if reduction is not None else "unavailable") + " |")
     lines += ["", "Tokens are provider-reported totals; cached input and reasoning are subsets. Component and cost coverage are separate. A ≥ value is a known-usage lower bound.", "",
         "| Trial | Driving arm | Screenshot losses | DOM losses |", "|---|---|---:|---:|"]
     for trial, modes in primary["runs"].items():
@@ -394,7 +429,17 @@ def _report_markdown(summary, pairs, reports):
                 value = losses[key]
                 cells.append(f"{value['count']} / {value['denominator']} ({100 * value['rate']:.2f}%)" if value['rate'] is not None else "unavailable")
             lines.append(f"| {trial} | {mode} | {' | '.join(cells)} |")
+    lines += ["", "| Driving arm | Format | Source-positive findings | Counted findings | Source audited criteria |",
+        "|---|---|---:|---:|---:|"]
+    for mode, value in primary["modes"].items():
+        for side in ("screenshot", "dom_model"):
+            source = value.get("source_evidence_audit", {}).get(side + "_evidence_loss", {})
+            counted = value["evidence_audit"][side + "_evidence_loss"]
+            lines.append(f"| {mode} | {side} | {source.get('count') if source.get('count') is not None else 'unavailable'} | "
+                f"{counted['count'] if counted['count'] is not None else 'unavailable'} | "
+                f"{source.get('denominator') if source.get('denominator') is not None else 'unavailable'} |")
     lines += ["", "Each directional loss compares formats from the same recording. Driving arms remain separate; missing audits are not zero loss.", "",
+        "Reported evidence flags use a recorded human validation decision where available; original automated counts and validation provenance remain separate.", "",
         "Evidence-loss counts cover exact text and values, URLs, control states, table entries, label–value links, capture omissions, and rules and conditions. All frozen criteria remain in the denominator. Source judgments remain intact; unclassified findings retain their flags and annotation coverage is reported.", "",
         "| Driving arm | Evidence category | Screenshot losses | DOM losses |", "|---|---|---:|---:|"]
     for mode, row in primary["modes"].items():

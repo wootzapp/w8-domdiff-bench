@@ -520,6 +520,10 @@ def summarize(recording: dict[str, Any]) -> dict[str, Any]:
     if known_zero_calls:
         usage.update(input_tokens=0, output_tokens=0, total_tokens=0)
     streams, audit = _evaluation_streams(stages, evaluation, evaluation_path, grade, secondary)
+    source_evidence_audit = audit.get("metrics") if audit.get("status") == "complete" else None
+    automated_source_evidence_audit = source_evidence_audit
+    human_validation = []
+    observed_audit = None
     audit_path = evaluation_path.parent / "evidence_audit.json"
     if audit.get("status") == "complete" and audit_path.with_name("evidence_categories.tsv").is_file():
         from .aggregate_runs import _loss_categories
@@ -536,6 +540,22 @@ def summarize(recording: dict[str, Any]) -> dict[str, Any]:
         _loss_categories({task["source_task_id"]: {"audit": observed_audit, "path": audit_path}},
             {task["source_task_id"]}, evaluation["trial_id"], {})
         audit = {**audit, "metrics": calculate_metrics(observed_audit["criteria"])}
+        source_evidence_audit = calculate_metrics([{**row, "loss_categories": {}} for row in observed_audit["criteria"]])
+        human_validation = [{"task_id": task["source_task_id"], "trial_id": evaluation["trial_id"],
+            "actor_arm": task["observation_mode"], "criterion_index": row["criterion_index"], "representation": side, **decision}
+            for row in observed_audit["criteria"] for side, decision in row.get("human_validation", {}).items()]
+    annotation_counts = None
+    if source_evidence_audit is not None:
+        annotation_counts = {}
+        for side in ("screenshot", "dom_model"):
+            raw = (source_evidence_audit.get(side + "_evidence_loss") or {}).get("count")
+            counted = ((audit.get("metrics") or {}).get(side + "_evidence_loss") or {}).get("count")
+            unknown = (sum(bool(row[side + "_evidence_loss"])
+                and row.get("loss_categories", {}).get(side, "Unclassified") == "Unclassified"
+                for row in observed_audit["criteria"]) if observed_audit is not None else raw)
+            annotation_counts[side] = {"source_positive": raw, "counted_positive": counted,
+                "outside_scope": raw - counted if valid_token_component(raw) and valid_token_component(counted) else None,
+                "unclassified": unknown}
     primary_streams = [value for key, value in streams.items() if key in {"paired_completion", "actor_native_completion"}]
     judge_usage = {}
     for key in ("input_tokens", "output_tokens", "total_tokens"):
@@ -607,6 +627,10 @@ def summarize(recording: dict[str, Any]) -> dict[str, Any]:
         "evaluation": evaluation, "evaluation_path": str(evaluation_path) if evaluation else None,
         "evaluation_coverage": (evaluation or {}).get("coverage"),
         "evidence_audit": audit.get("metrics") if audit.get("status") == "complete" else None,
+        "source_evidence_audit": source_evidence_audit,
+        "automated_source_evidence_audit": automated_source_evidence_audit,
+        "human_validation": human_validation,
+        "evidence_annotation_counts": annotation_counts,
         "evidence_audit_status": audit.get("status", "not_available"),
         "auxiliary_verifiers": {name: stages[name] for name in ("dom_model", "screenshot_verifier") if name in stages},
         **_actor_statistics(recording, manifest, decisions, partial, cap),

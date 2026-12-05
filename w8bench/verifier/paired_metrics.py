@@ -293,11 +293,11 @@ def _judge_streams(rows):
     return streams
 
 
-def _audit_directions(rows):
+def _audit_directions(rows, field="evidence_audit"):
     directional = {}
-    audited = [row for row in rows if row.get("evidence_audit") is not None]
+    audited = [row for row in rows if row.get(field) is not None]
     for key in ("screenshot_evidence_loss", "dom_model_evidence_loss", "screenshot_verifier_misses", "dom_model_verifier_misses"):
-        values = [row["evidence_audit"][key] for row in audited if key in row["evidence_audit"]]
+        values = [row[field][key] for row in audited if key in row[field]]
         denominator = sum(value["denominator"] for value in values)
         count = sum(value["count"] for value in values)
         directional[key] = {"count": count if values else None, "denominator": denominator if values else None,
@@ -485,6 +485,19 @@ def _group_metrics(target, mode, selected):
             "calls": sum(row["model_turns"] for row in rows),
             "usage_coverage": dict(Counter(row.get("cost_coverage", "unknown") for row in rows))}, **streams},
         evidence_audit=directional,
+        source_evidence_audit=_audit_directions(rows, "source_evidence_audit"),
+        automated_source_evidence_audit=_audit_directions(rows, "automated_source_evidence_audit"),
+        human_validation=[{"task_id": row.get("task_id"), "trial_id": row.get("trial_id"),
+            "recording_sha256": row.get("recording_sha256"), **decision}
+            for row in rows for decision in row.get("human_validation", [])],
+        evidence_annotation_counts={side: {
+            **{key: sum(values) if len(values) == len(rows) else None
+               for key in ("source_positive", "counted_positive", "outside_scope", "unclassified")
+               for values in [[(row.get("evidence_annotation_counts") or {}).get(side, {}).get(key)
+                   for row in rows if valid_token_component((row.get("evidence_annotation_counts") or {}).get(side, {}).get(key))]]},
+            "known_runs": sum(all(valid_token_component((row.get("evidence_annotation_counts") or {}).get(side, {}).get(key))
+                for key in ("source_positive", "counted_positive", "outside_scope", "unclassified")) for row in rows),
+            "attempted_runs": len(rows)} for side in ("screenshot", "dom_model")},
         audit_status_counts=dict(Counter(row.get("evidence_audit_status", "not_available") for row in rows)),
         **_coverage_rates(rows))
     _cost_estimates(metrics, rows)
@@ -535,6 +548,140 @@ def _paired_outcomes(result, pairs):
         "Positive screenshot-minus-DOM deltas mean more screenshot actor turns or tokens in the labelled actor-only or actor-plus-matching-verifier scope.",
         "This benchmark includes target grounding differences between refs and coordinates; it does not isolate visual perception alone.",
         "Public web states can differ between independent runs; alternate run order and repeat trials before drawing conclusions."]
+
+    if "task_ids" not in result:
+        return
+    result["denominator_notes"] = [
+        "The matched cohort retains the same nontechnical tasks and paired trials in both actor arms.",
+        "Every matched pair enters primary efficiency totals, irrespective of completion grade or turn count.",
+        "Common-success, turn-threshold and leave-one-task-out groups are diagnostic sensitivities.",
+        "Full-schedule technical outcomes, incomplete records and execution overhead remain in the full experiment accounting.",
+        "Missing usage is unavailable rather than zero; each scope records paired usage coverage."]
+    from .aggregate_runs import hierarchical_intervals
+
+    scopes = ("actor_plus_matching_verifier", "actor_plus_both_verifiers", "actor_only", "actor_model_turns")
+    records = []
+    for pair in sorted(pairs, key=lambda row: (row["task_id"], str(row.get("trial_id")))):
+        accounting = {}
+        for mode in ("dom", "screenshot"):
+            _group_metrics(accounting, mode, [pair])
+        values = {}
+        for scope in scopes:
+            values[scope] = {}
+            for mode in ("dom", "screenshot"):
+                if scope == "actor_model_turns":
+                    observed = pair[mode].get("model_turns") if pair[mode].get("turns_complete", True) else None
+                    values[scope][mode] = observed if valid_token_component(observed) else None
+                else:
+                    observed = accounting[mode]["comparison_token_totals"][scope]["total_tokens"]
+                    values[scope][mode] = observed["reported_tokens"] if observed["coverage"] == "complete" else None
+            dom, screenshot = (values[scope][mode] for mode in ("dom", "screenshot"))
+            known = dom is not None and screenshot is not None
+            values[scope].update(screenshot_minus_dom=screenshot-dom if known else None,
+                dom_reduction_fraction=(screenshot-dom)/screenshot if known and screenshot else None,
+                dom_to_screenshot_ratio=dom/screenshot if known and screenshot else None)
+        records.append({"task_id": pair["task_id"], "trial_id": str(pair.get("trial_id")),
+            "difficulty": str(pair.get("difficulty") or pair.get("category") or "unknown").lower(),
+            "completion": {mode: pair[mode]["completion"]["verdict"] for mode in ("dom", "screenshot")},
+            "both_successful": pair["both_successful"],
+            "recording_sha256": {mode: pair[mode].get("recording_sha256") for mode in ("dom", "screenshot")},
+            "scopes": values})
+    task_ids = sorted({row["task_id"] for row in records})
+    diagnostics = {"schema_version": "paired-efficiency-diagnostics/v1", "cohort": "matched_tasks",
+        "scope_order": list(scopes), "pairs": len(records), "tasks": len(task_ids),
+        "trials_per_task": {task: sum(row["task_id"] == task for row in records) for task in task_ids},
+        "method": {"delta": "screenshot minus DOM", "reduction": "(screenshot minus DOM) / screenshot",
+            "paired_ratio": "DOM / screenshot", "interval": "paired task-then-trial percentile bootstrap",
+            "resamples": 20000, "seed": 0, "confidence": 0.95,
+            "pairing": "Both actor arms stay together in every resampled task/trial.",
+            "missing_usage": "Exact totals and intervals require complete paired usage; known totals and ratio coverage are separate.",
+            "interpretation": "Positive deltas and reductions favour DOM; negative values favour screenshots. Completion and turn-threshold groups are diagnostics and do not replace the full matched panel."},
+        "completion_matrix": {dom: {screenshot: sum(row["completion"] == {"dom": dom, "screenshot": screenshot} for row in records)
+            for screenshot in ("success", "failure", "uncertain", "ungraded")}
+            for dom in ("success", "failure", "uncertain", "ungraded")},
+        "completion_counts": {mode: dict(Counter(row["completion"][mode] for row in records)) for mode in ("dom", "screenshot")},
+        "per_pair": records}
+    groups = {"primary": {"all": records},
+        "common_success": {"both_confirmed_success": [row for row in records if row["both_successful"]]},
+        "turn_threshold_sensitivity": {},
+        "by_task": {task: [row for row in records if row["task_id"] == task] for task in task_ids},
+        "by_run": {trial: [row for row in records if row["trial_id"] == trial]
+            for trial in sorted({row["trial_id"] for row in records})},
+        "by_difficulty": {category: [row for row in records if row["difficulty"] == category]
+            for category in sorted({row["difficulty"] for row in records})},
+        "leave_one_task_out": {task: [row for row in records if row["task_id"] != task] for task in task_ids}}
+    groups["turn_threshold_sensitivity"] = {str(threshold): [row for row in records
+        if all(row["scopes"]["actor_model_turns"][mode] is not None
+            and row["scopes"]["actor_model_turns"][mode] < threshold for mode in ("dom", "screenshot"))]
+        for threshold in (160, 180, 200)}
+    for section, selections in groups.items():
+        summaries = {}
+        for label, selected in selections.items():
+            entry = {"pairs": len(selected), "tasks": len({row["task_id"] for row in selected}), "scopes": {},
+                "role": "primary" if section == "primary" else "sensitivity" if section in {
+                    "common_success", "turn_threshold_sensitivity", "leave_one_task_out"} else "descriptive_partition"}
+            if section == "common_success":
+                entry["selection"] = "Both paired completion verdicts are success."
+            if section == "turn_threshold_sensitivity":
+                threshold = int(label)
+                entry.update(threshold=threshold, comparison=">=", selection="Retain a pair only when both arms have fewer received model turns than the threshold.",
+                    excluded_pairs=[{"task_id": row["task_id"], "trial_id": row["trial_id"],
+                        "turns": {mode: row["scopes"]["actor_model_turns"][mode] for mode in ("dom", "screenshot")}}
+                        for row in records if any(row["scopes"]["actor_model_turns"][mode] is not None
+                            and row["scopes"]["actor_model_turns"][mode] >= threshold for mode in ("dom", "screenshot"))],
+                    unknown_turn_pairs=sum(any(row["scopes"]["actor_model_turns"][mode] is None for mode in ("dom", "screenshot")) for row in records))
+            for scope in scopes:
+                observed = [row["scopes"][scope] for row in selected]
+                known = [row for row in observed if row["dom"] is not None and row["screenshot"] is not None]
+                totals, known_totals, known_runs = {}, {}, {}
+                for mode in ("dom", "screenshot"):
+                    numbers = [row[mode] for row in observed if row[mode] is not None]
+                    totals[mode] = sum(numbers) if observed and len(numbers) == len(observed) else None
+                    known_totals[mode] = sum(numbers) if numbers else None
+                    known_runs[mode] = len(numbers)
+                dom, screenshot = (totals[mode] for mode in ("dom", "screenshot"))
+                ratios = [row["dom_to_screenshot_ratio"] for row in known if row["dom_to_screenshot_ratio"] is not None]
+                entry["scopes"][scope] = {"unit": "received_model_turns" if scope == "actor_model_turns" else "provider_reported_tokens",
+                    "dom": dom, "screenshot": screenshot, "known_totals": known_totals, "known_runs": known_runs,
+                    "known_pairs": len(known), "missing_pairs": len(observed)-len(known),
+                    "screenshot_minus_dom": screenshot-dom if dom is not None and screenshot is not None else None,
+                    "dom_reduction_fraction": (screenshot-dom)/screenshot if dom is not None and screenshot else None,
+                    "median_paired_dom_to_screenshot_ratio": statistics.median(ratios) if ratios else None,
+                    "ratio_pairs": len(ratios), "zero_screenshot_pairs": sum(row["screenshot"] == 0 for row in known),
+                    "dom_fewer_pairs": sum(row["dom"] < row["screenshot"] for row in known),
+                    "tied_pairs": sum(row["dom"] == row["screenshot"] for row in known),
+                    "screenshot_fewer_pairs": sum(row["dom"] > row["screenshot"] for row in known)}
+                if section == "primary":
+                    clusters = [[(1, row["scopes"][scope]["screenshot"], row["scopes"][scope]["dom"])
+                        for row in selected if row["task_id"] == task] for task in task_ids]
+                    interval = hierarchical_intervals(clusters, resamples=20000, seed=0) if selected and len(known) == len(selected) else None
+                    entry["scopes"][scope]["confidence_interval"] = {
+                        "dom_reduction_fraction": interval["relative_reduction"] if interval else None,
+                        "status": interval["statuses"]["relative_reduction"] if interval else "incomplete_paired_usage" if selected else "no_pairs",
+                        "undefined_relative_reduction_resamples": interval["undefined_relative_reduction_resamples"] if interval else None,
+                        "performed_resamples": interval["performed_resamples"] if interval else 0}
+            summaries[label] = entry
+        diagnostics[section] = summaries["all"] if section == "primary" else summaries["both_confirmed_success"] if section == "common_success" else summaries
+    diagnostics["top_contributors"] = {}
+    diagnostics["leave_one_task_out_ranges"] = {}
+    for scope in scopes:
+        known = [row for row in records if row["scopes"][scope]["screenshot_minus_dom"] is not None]
+        ordered = sorted(known, key=lambda row: (-row["scopes"][scope]["screenshot_minus_dom"], row["task_id"], row["trial_id"]))
+        net = diagnostics["primary"]["scopes"][scope]["screenshot_minus_dom"]
+        diagnostics["top_contributors"][scope] = {
+            "largest_positive_deltas": [{"task_id": row["task_id"], "trial_id": row["trial_id"], **row["scopes"][scope]}
+                for row in ordered if row["scopes"][scope]["screenshot_minus_dom"] > 0][:10],
+            "largest_negative_deltas": [{"task_id": row["task_id"], "trial_id": row["trial_id"], **row["scopes"][scope]}
+                for row in reversed(ordered) if row["scopes"][scope]["screenshot_minus_dom"] < 0][:10],
+            "top_three_positive_share_of_net_advantage": sum(row["scopes"][scope]["screenshot_minus_dom"]
+                for row in [row for row in ordered if row["scopes"][scope]["screenshot_minus_dom"] > 0][:3])/net if net is not None and net > 0 else None,
+            "share_note": "Positive contributions can exceed the net advantage because negative contributions offset them."}
+        reductions = [entry["scopes"][scope]["dom_reduction_fraction"] for entry in diagnostics["leave_one_task_out"].values()
+            if entry["scopes"][scope]["dom_reduction_fraction"] is not None]
+        diagnostics["leave_one_task_out_ranges"][scope] = {"minimum_dom_reduction_fraction": min(reductions) if reductions else None,
+            "maximum_dom_reduction_fraction": max(reductions) if reductions else None,
+            "tasks_checked": len(reductions)}
+    result["efficiency_diagnostics"] = diagnostics
 
 
 def aggregate(pairs: list[dict[str, Any]], *, pass_k: list[int] | None = None) -> dict[str, Any]:
@@ -613,21 +760,25 @@ def aggregate(pairs: list[dict[str, Any]], *, pass_k: list[int] | None = None) -
                     _group_metrics(target, mode, group)
         result["comparison_cohorts"][name] = cohort
     primary = result["comparison_cohorts"]["matched_tasks"]
-    primary["evidence_confidence_intervals"] = {}
-    for mode in ("dom", "screenshot"):
-        clusters = []
-        for task_id in sorted(matched):
-            observations = []
-            for pair in sorted(by_task[task_id], key=lambda value: str(value.get("trial_id"))):
-                audit = pair[mode].get("evidence_audit") or {}
-                screenshot, dom = audit.get("screenshot_evidence_loss", {}), audit.get("dom_model_evidence_loss", {})
-                if (not screenshot.get("denominator") or screenshot.get("denominator") != dom.get("denominator")
-                        or not all(valid_token_component(value.get("count")) for value in (screenshot, dom))):
-                    break
-                observations.append((screenshot["denominator"], screenshot["count"], dom["count"]))
-            if len(observations) == len(by_task[task_id]):
-                clusters.append(observations)
-        if clusters and len(clusters) == len(matched):
-            from .aggregate_runs import hierarchical_intervals
-            primary["evidence_confidence_intervals"][mode] = hierarchical_intervals(clusters)
+    _paired_outcomes(primary, [pair for pair in paired if pair["task_id"] in matched])
+    for field, interval_key in (("evidence_audit", "evidence_confidence_intervals"),
+                                 ("source_evidence_audit", "source_evidence_confidence_intervals"),
+                                 ("automated_source_evidence_audit", "automated_source_evidence_confidence_intervals")):
+        primary[interval_key] = {}
+        for mode in ("dom", "screenshot"):
+            clusters = []
+            for task_id in sorted(matched):
+                observations = []
+                for pair in sorted(by_task[task_id], key=lambda value: str(value.get("trial_id"))):
+                    audit = pair[mode].get(field) or {}
+                    screenshot, dom = audit.get("screenshot_evidence_loss", {}), audit.get("dom_model_evidence_loss", {})
+                    if (not screenshot.get("denominator") or screenshot.get("denominator") != dom.get("denominator")
+                            or not all(valid_token_component(value.get("count")) for value in (screenshot, dom))):
+                        break
+                    observations.append((screenshot["denominator"], screenshot["count"], dom["count"]))
+                if len(observations) == len(by_task[task_id]):
+                    clusters.append(observations)
+            if clusters and len(clusters) == len(matched):
+                from .aggregate_runs import hierarchical_intervals
+                primary[interval_key][mode] = hierarchical_intervals(clusters)
     return result

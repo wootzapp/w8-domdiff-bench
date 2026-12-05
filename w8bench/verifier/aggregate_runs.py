@@ -355,8 +355,12 @@ def _run_metrics(tasks, aliases, run_index, clusters, run_name, resamples, seed)
     metrics = calculate_metrics(rows)
     available_rows = [row for entry in tasks.values() for row in entry["audit"]["criteria"]]
     return {"run_name": run_name, "tasks": len(aliases), **metrics,
+                    "source_metrics": calculate_metrics([{**row, "loss_categories": {}} for row in rows]),
+                    "automated_source_metrics": calculate_metrics([{**row, "loss_categories": {},
+                        **{side + "_evidence_loss": flag for side, flag in row.get("automated_source_loss_flags", {}).items()}} for row in rows]),
                     "available_tasks": len(tasks),
                     "available_metrics": calculate_metrics(available_rows),
+                    "available_source_metrics": calculate_metrics([{**row, "loss_categories": {}} for row in available_rows]),
                     "affected_tasks": sum(any(row[flag]
                                               and row.get("loss_categories", {}).get(side) != "Outside scope"
                                               for row in tasks[alias]["audit"]["criteria"]
@@ -388,7 +392,7 @@ def _loss_categories(tasks, aliases, run_name, returned):
         context = (audit.get("shared_trajectory") or {}).get("evaluation_context") or {}
         for row in audit["criteria"]:
             for side in ("screenshot", "dom_model"):
-                if not row[side + "_evidence_loss"]:
+                if not row.get("automated_source_loss_flags", {}).get(side, row[side + "_evidence_loss"]):
                     continue
                 finding = row["adjudication"][side + "_evidence_loss"]
                 findings.append({"run_name": run_name, "task": alias,
@@ -419,11 +423,25 @@ def _loss_categories(tasks, aliases, run_name, returned):
                 if not category or not rationale:
                     raise ValueError(f"Category annotations require a category and rationale: {annotation_path}")
                 finding.update(category=category, rationale=rationale)
+                human_loss = annotation.get("human_source_loss", "").strip()
+                if human_loss:
+                    validator = annotation.get("human_validator", "").strip()
+                    human_rationale = annotation.get("human_rationale", "").strip()
+                    if human_loss not in {"true", "false"} or not validator or not human_rationale:
+                        raise ValueError(f"Human validation requires a boolean decision, validator and rationale: {annotation_path}")
+                    criterion = next(row for row in audit["criteria"] if str(row["criterion_index"]) == key[0])
+                    side = annotation["representation"]
+                    criterion.setdefault("automated_source_loss_flags", {}).setdefault(side, criterion[side + "_evidence_loss"])
+                    criterion.setdefault("human_validation", {})[side] = {
+                        "source_loss": human_loss == "true", "validator": validator,
+                        "rationale": human_rationale}
+                    criterion[side + "_evidence_loss"] = human_loss == "true"
         criteria = {str(row["criterion_index"]): row for row in audit["criteria"]}
         for finding in findings:
             criteria[str(finding["criterion_index"])].setdefault("loss_categories", {})[
                 finding["representation"]] = finding["category"]
-        categories.extend(finding for finding in findings if finding["category"] != "Outside scope")
+        categories.extend(finding for finding in findings if finding["category"] != "Outside scope"
+            and criteria[str(finding["criterion_index"])][finding["representation"] + "_evidence_loss"])
     return categories
 
 
@@ -450,6 +468,10 @@ def aggregate_runs(roots: list[Path], *, expected_tasks: int, resamples: int = 2
                   sum(row[LOSS_FLAGS[1]] and row.get("loss_categories", {}).get("dom_model") != "Outside scope"
                       for row in tasks[alias]["audit"]["criteria"]))
                  for _, tasks in runs] for alias in aliases]
+    source_clusters = [[(len(tasks[alias]["audit"]["criteria"]),
+                         sum(row[LOSS_FLAGS[0]] for row in tasks[alias]["audit"]["criteria"]),
+                         sum(row[LOSS_FLAGS[1]] for row in tasks[alias]["audit"]["criteria"]))
+                        for _, tasks in runs] for alias in aliases]
     per_run, categories, returned = _panel_metrics(runs, aliases, clusters, run_names, resamples, seed)
     means = {flag: {"count": mean(run[flag]["count"] for run in per_run),
                     "rate": mean(run[flag]["rate"] for run in per_run)} for flag in LOSS_FLAGS}
@@ -471,6 +493,9 @@ def aggregate_runs(roots: list[Path], *, expected_tasks: int, resamples: int = 2
                          "policy": "Use identical audited tasks across runs; never treat missing audits as zero loss."},
             "criteria_per_run": sum(len(reference[alias][1]) for alias in aliases),
             "per_run": per_run, "mean": means,
+            "source_mean": {flag: {"count": mean(run["source_metrics"][flag]["count"] for run in per_run),
+                                     "rate": mean(run["source_metrics"][flag]["rate"] for run in per_run)} for flag in LOSS_FLAGS},
+            "source_confidence_intervals": hierarchical_intervals(source_clusters, resamples=resamples, seed=seed),
             "mean_paired_outcomes": {label: mean(run["paired_outcomes"][label] for run in per_run)
                                       for label in ("screenshot_only", "dom_only", "both", "neither")},
             "mean_verifier_misses": {key: {"count": mean(run[key]["count"] for run in per_run),

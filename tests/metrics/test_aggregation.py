@@ -134,6 +134,19 @@ def test_arbitrary_trial_count_pass_k_unknowns_and_criterion_identity(run_pair):
     assert criterion['pass_at_k']['2']['estimate']==pytest.approx(2/5)
     assert summary['both_successful_pairs']==2 and summary['both_successful_tasks']==1
     assert result['all_trials_success_rate_confirmed']==0
+    diagnostics = summary['comparison_cohorts']['matched_tasks']['efficiency_diagnostics']
+    assert diagnostics['pairs'] == 5 and diagnostics['trials_per_task'] == {'task_01': 5}
+    assert diagnostics['completion_matrix']['success']['success'] == 2
+    assert diagnostics['completion_matrix']['failure']['failure'] == 2
+    assert diagnostics['completion_matrix']['uncertain']['uncertain'] == 1
+    assert diagnostics['common_success']['pairs'] == 2
+    assert diagnostics['scope_order'] == ['actor_plus_matching_verifier', 'actor_plus_both_verifiers', 'actor_only', 'actor_model_turns']
+    actor = diagnostics['primary']['scopes']['actor_only']
+    assert actor['dom'] == 600 and actor['known_pairs'] == 5
+    assert actor['dom_fewer_pairs'] + actor['tied_pairs'] + actor['screenshot_fewer_pairs'] == 5
+    assert actor['confidence_interval']['status'] == 'insufficient_tasks'
+    assert all(value['pairs'] == 5 and value['excluded_pairs'] == []
+               for value in diagnostics['turn_threshold_sensitivity'].values())
     with pytest.raises(ValueError,match='at least k'):
         aggregate(pairs,pass_k=[6])
     broken=copy.deepcopy(pairs);broken[1]['dom']['completion']['rubric_sha256']='changed'
@@ -339,6 +352,9 @@ def test_aggregate_distributions_categories_and_missing_audit_coverage(run_pair)
         "calls": 1, "usage": {"input_tokens": 9000, "output_tokens": 1000, "total_tokens": 10000},
         "usage_coverage": "complete"}
     pair["dom"]["evidence_audit"] = {"screenshot_evidence_loss": {"count": 1, "denominator": 4, "rate": .25}}
+    pair["dom"]["source_evidence_audit"] = {"screenshot_evidence_loss": {"count": 2, "denominator": 4, "rate": .5}}
+    pair["dom"]["evidence_annotation_counts"] = {
+        "screenshot": {"source_positive": 2, "counted_positive": 1, "outside_scope": 1, "unclassified": 0}}
     pair["dom"]["evidence_audit_status"] = "complete"
     result = aggregate([pair, other])
     assert result["modes"]["dom"]["tokens_per_turn"]["input_tokens"]["known_usage_mean"] == 25
@@ -349,6 +365,10 @@ def test_aggregate_distributions_categories_and_missing_audit_coverage(run_pair)
     assert result["modes"]["dom"]["evidence_audit"]["screenshot_evidence_loss"] == {
         "count": 1, "denominator": 4, "rate": .25, "audited_runs": 1, "attempted_runs": 2}
     assert result["modes"]["screenshot"]["evidence_audit"]["screenshot_evidence_loss"]["rate"] is None
+    assert result["modes"]["dom"]["source_evidence_audit"]["screenshot_evidence_loss"]["count"] == 2
+    annotations = result["modes"]["dom"]["evidence_annotation_counts"]["screenshot"]
+    assert annotations["source_positive"] is None and annotations["known_runs"] == 1 and annotations["attempted_runs"] == 2
+    assert result["modes"]["screenshot"]["source_evidence_audit"]["screenshot_evidence_loss"]["count"] is None
     assert len(result["audit_by_task_trial"]) == 2
     arm = result["modes"]["dom"]["arm_token_usage"]
     assert arm["usage"] == {"input_tokens": None, "output_tokens": None, "total_tokens": None}
@@ -585,7 +605,22 @@ def test_outputs_and_figures_are_written_without_model_calls(tmp_path):
     assert value["per_run"][0]["paired_outcomes"]["neither"] == 4
     assert value["confidence_intervals"][audit_aggregate.LOSS_FLAGS[0]] == [0, 0]
     assert json.loads((roots[0] / "task_01/evidence_audit.json").read_text())["criteria"][0][audit_aggregate.LOSS_FLAGS[0]] is True
-    annotation_path.write_text(annotation_path.read_text().replace(annotation["finding_sha256"], "0" * 64))
+    annotation.update(category="Rules and conditions", human_source_loss="false",
+        human_validator="fixture_reviewer", human_rationale="Both formats establish the same criterion conclusion.")
+    with annotation_path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(annotation), delimiter="\t")
+        writer.writeheader()
+        writer.writerow(annotation)
+    value, categories = audit_aggregate.aggregate_runs(roots, expected_tasks=2, resamples=100)
+    assert categories == [] and value["source_mean"][audit_aggregate.LOSS_FLAGS[0]]["count"] == 0
+    assert value["per_run"][0]["automated_source_metrics"][audit_aggregate.LOSS_FLAGS[0]]["count"] == 1
+    assert value["per_run"][0]["paired_outcomes"]["neither"] == 4
+    assert json.loads((roots[0] / "task_01/evidence_audit.json").read_text())["criteria"][0][audit_aggregate.LOSS_FLAGS[0]] is True
+    saved_annotation = annotation_path.read_text()
+    annotation_path.write_text(saved_annotation.replace("\tfixture_reviewer\t", "\t\t"))
+    with pytest.raises(ValueError, match="Human validation requires"):
+        audit_aggregate.aggregate_runs(roots, expected_tasks=2, resamples=100)
+    annotation_path.write_text(saved_annotation.replace(annotation["finding_sha256"], "0" * 64))
     with pytest.raises(ValueError, match="Category annotation differs"):
         audit_aggregate.aggregate_runs(roots, expected_tasks=2, resamples=100)
 
