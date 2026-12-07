@@ -1,0 +1,1083 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array,graphicx}
+\usepackage{microtype,enumitem,placeins}
+\usepackage[round,authoryear]{natbib}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots,statistics}
+\pgfplotsset{compat=1.18,w8axis/.style={font=\small,tick label style={font=\scriptsize},title style={font=\small\bfseries},label style={font=\small},axis x line*=bottom,axis y line*=left,axis line style={gray!55},tick align=outside,grid style={gray!18},clip=false}}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{xcolor,xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage[font=small,labelfont=bf]{caption}
+\definecolor{domred}{HTML}{AA243B}
+\definecolor{screenorange}{HTML}{F28E2B}
+\hypersetup{pdftitle={Efficiency and Evidence Retention in Browser-Agent Evaluation: A Paired Audit of Screenshots and DOM},pdfauthor={WootzApp},pdfsubject={Paired browser observations, model turns, token usage and directional evidence loss},pdfkeywords={browser agents, DOM representation, screenshots, token usage, evidence auditing}}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{0pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\captionsetup{skip=5pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+\setlength{\parindent}{1em}
+\setlist[itemize]{leftmargin=*,itemsep=3pt,topsep=4pt}
+\newcommand{\bench}{\texttt{w8-domdiff-bench}}
+\newcommand{\engine}{\texttt{w8-core}}
+\newcommand{\tasks}{\texttt{browser-agent-tasks}}
+\newcommand{\codeurl}{https://github.com/wootzapp/w8-domdiff-bench}
+\newcommand{\dataurl}{https://huggingface.co/datasets/WootzappLab/browser-agent-tasks}
+\title{\bfseries Efficiency and Evidence Retention\\in Browser-Agent Evaluation:\\A Paired Audit of Screenshots and DOM}
+\author{WootzApp}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\bench\ compares independent DOM-conditioned and screenshot-conditioned browser
+agents through the \engine\ Chromium stack, privately recording both formats
+at every visited state. The \tasks\ collection contains 40 public tasks, three
+trials per arm and 240 final recordings. On the matched 38-task panel, DOM uses
+14.42\% fewer model turns and 7.73\% fewer actor-plus-matching-verifier tokens.
+Paired 95\% efficiency intervals include zero, and a few long screenshot
+trajectories account for much of the aggregate difference; their costs remain
+in the full totals. Within-recording source audits give 63 screenshot and 59
+DOM unscoped losses, a 6.35\% relative DOM reduction. An outcome-informed seven-type
+scope gives 57 and 13, respectively (77.19\%). That exploratory analysis uses
+categories assigned after results were visible, rather than a prespecified or
+blinded classification. Both views retain driver identity
+and full criterion denominators; the study author validated two no-loss decisions. Completion diagnostics and sampling uncertainty
+qualify these observations: they characterize the configured pipeline and
+workload, not equivalent answer quality or universal format superiority.
+\end{abstract}
+
+\noindent\textbf{Keywords:} browser agents; DOM representation; screenshot observations;
+model turns; token usage; evidence auditing.
+
+\section{Introduction}
+\label{sec:introduction}
+A browser agent's observations serve two purposes: choosing actions and
+preserving evidence for later evaluation. Each model response adds a turn and
+token usage; the recorded pages and actions then support judgments of the answer.
+Screenshots preserve visual layout, images and painted content. DOM observations
+retain exact strings, accessible names, structure and control relationships.
+Their boundaries differ: selected-element text can extend beyond the viewport,
+while screenshots can show content without an exported text equivalent.
+
+Efficiency and evidence retention require different comparisons. Efficiency
+compares independent executions of the same task. Retention compares paired
+formats from one execution, holding navigation and scrolling choices fixed.
+\bench\ implements both. Independent DOM/reference and screenshot/coordinate
+actors share a model, task and common controls. Every state privately retains
+both formats, and two native verifiers plus a source audit examine each recording
+under one frozen rubric.
+
+The companion \tasks\ dataset contains 40 public tasks across four difficulty
+levels and three trials per arm. The matched panel retains 38 tasks, 114
+recordings per arm and 906 criterion observations per driver. DOM uses fewer
+turns and actor-plus-matching-verifier tokens overall, while the lower-loss
+format's point estimate depends on the driver. The release separates execution
+work, recorded support and verifier interpretation. Completion grades remain
+diagnostic and do not determine inclusion or rank the arms.
+
+\section{Related Work}
+\label{sec:related}
+\paragraph{Browser benchmarks and observation interfaces.}
+WebArena evaluates functional task completion in reproducible websites
+\citep{zhou2024}; VisualWebArena includes tasks requiring visual understanding
+\citep{koh2024}. BrowserGym provides common task and observation interfaces,
+including DOM, screenshots, accessibility structures and action feedback
+\citep{browsergym2025}. Here, paired observations support a retention audit
+separate from execution efficiency.
+
+\paragraph{Trajectory verification.}
+WebVoyager uses multimodal evaluation for live-web tasks \citep{he2024}, and
+WebJudge selects relevant intermediate screenshots when assessing completion
+\citep{xue2025}. Universal Verifier combines rubric construction, process and
+outcome judgments, environmental validity and context management
+\citep{rosset2026}. Our native screenshot verifier follows that rubric-centred
+workflow; the DOM verifier uses ordered text evidence. Human review of
+WebArena-Lite documents discrepancies between automatic and observed completion
+\citep{gan2026}. Our audit checks source availability before attributing
+disagreement to scoring.
+
+\paragraph{Observation reduction.}
+\citet{enomoto2026} study HTML reduction using retention of Minimal Failure Sets
+and its relation to task performance. Our evidence measure is retrospective and
+rubric-specific. It detects asymmetric omissions in two records of one
+trajectory; it is not a validated proxy for downstream success. The experiment
+also compares complete configured interfaces, rather than isolating the compact
+DOM renderer against an ordinary DOM dump or accessibility tree.
+
+\section{Experiment and Recorded Interfaces}
+\label{sec:system}
+\subsection{Tasks, rubrics and trials}
+The 40 public, read-only tasks comprise ten each at easy, medium, hard and
+complex difficulty, with IDs ordered by those bands. Easy tasks require few
+pages or facts; harder tasks add navigation, constraints, comparison or calculation.
+Difficulty describes scope; the shared cap is 200 turns.
+
+Task definitions specify an instruction, start URL, stopping condition and six
+shared constraints. The 318 frozen criteria span five to 16 per task. Rubrics
+use expanded task text and start URL, followed by dependency checking and freezing;
+actor observations and answers are not generator inputs. Both arms and every
+trial share the task's frozen criteria.
+
+The trial count is an explicitly selected positive integer $k$; this collection
+has $k=3$. The two arms of a task/trial run consecutively, with the starting arm
+alternating across tasks and trials. Every attempt starts with a fresh browser
+profile, independent memory and its own action history. Alternating order
+reduces a fixed first-arm effect but does not freeze changing public pages.
+
+\subsection{Representation and framework development}
+Detailed structured snapshots support DOM-diff comparisons around actions.
+DOM-model, or \emph{DOM-diff Optimized}, expresses each state independently.
+Table~\ref{tab:development} relates this progression to the corpus, browser,
+execution and evaluation capabilities used here.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Stage & Capability \\
+\midrule
+Detailed DOM and DOM-diff & Structured text, attributes, relationships and geometry, with pre/post-action comparisons. \\
+DOM-model & Compact per-state content, tables, media, controls, relationships and scroll context, without reconstructing a diff sequence. \\
+Browser capture & Browser-native snapshot processing, visible paragraph text, exact target identity, document readiness and bounded crash recovery in \engine. \\
+Task corpus & Initial 100-task source-loss collection; 40-task comparison catalog with ten tasks each at easy, medium, hard and complex difficulty. \\
+Paired execution & Independent DOM/reference and screenshot/coordinate actors, private capture of both formats, fresh profiles, alternating order and configurable trials. \\
+Evaluation and accounting & Frozen rubrics, native judge profiles, within-run loss audits, response-based turns and matching-verifier token accounting. \\
+\bottomrule
+\end{tabularx}
+\caption{Representation and benchmark development. The measured configuration
+combines these capabilities; the study does not estimate a separate performance
+effect for each stage.}
+\label{tab:development}
+\end{table}
+
+Gemini models support browser action generation, rubric preparation, native
+verification and evidence auditing; Table~\ref{tab:models} gives their stage
+assignments.
+
+\subsection{DOM-model and screenshot observations}
+Wootzapp Browser runs in the Chromium-based \engine\ container. ChromiumRL
+exports structured page state, while the Chrome DevTools Protocol (CDP)
+provides browser input, target control and screenshots. DOM-model selection
+and grouping operate on the captured Chromium snapshot. Each
+\texttt{dom\_model.txt} is a self-contained observation of that state.
+
+The DOM actor receives this compact text and a viewport-filtered interactive
+reference list. Numeric ChromiumRL identifiers are masked in actor-facing text;
+executable references belong to a separate namespace. The screenshot actor
+receives the saved viewport PNG once per request, using global
+\texttt{MEDIA\_RESOLUTION\_HIGH}. The viewport is $1365\times768$ CSS pixels at
+device pixel ratio one. Screenshot coordinates are integers in $[0,1000]$ on
+each axis and are converted once to the captured viewport's CSS coordinates.
+Reference clicks can scroll targets into view; coordinate clicks operate at a
+viewport point. This targeting difference is part of the interface comparison.
+
+Both actors receive the task, current document URL, turn budget, bounded memory
+and standardized recent action statuses. Private DOM context, backend diagnostics
+and stall advisories do not enter either actor's history. DOM requests contain
+no image, and screenshot requests contain no extracted page text or references.
+Table~\ref{tab:models} lists the model roles. Common actor settings are MEDIUM
+thinking, a 10,000-token output maximum and an 8,000-character task memory.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xl@{}}
+\toprule
+Role & Configured model \\
+\midrule
+Actor, both arms & \texttt{gemini-3.8-flash} \\
+Rubric generation and dependency check & \texttt{gemini-3.1-pro-preview} \\
+Native DOM and screenshot verifiers & \texttt{gemini-3.5-flash-lite} \\
+Common paired completion & \texttt{gemini-3.6-flash} \\
+Evidence inventory & \texttt{gemini-3.1-pro-preview} \\
+Evidence adjudication & \texttt{gemini-4-argon} \\
+\bottomrule
+\end{tabularx}
+\caption{Model roles in the reported collection. Requests use Google's direct
+GenerateContent API. Configured and returned identities and usage are retained
+in call receipts. The optional native Pro profile is not included in the
+reported primary-profile results.}
+\label{tab:models}
+\end{table}
+
+\subsection{Paired capture and eligibility}
+After browser input, the recorder settles and synchronizes the exact page target.
+For a navigation, it waits for the target/frame/loader to reach DOMContentLoaded
+or an interactive/complete readiness state, then two animation frames. The wait
+reuses the 90-second CDP navigation deadline. Expiry permits capture of the
+current state; same-document changes do not trigger another navigation wait.
+
+Raw DOM, screenshot and DOM-arm references are acquired before bulk projection
+and writing. Per-state receipts record target identity, acquisition order,
+timings, observed URLs and navigation during capture. Sequential acquisition
+can retain different temporal content even without a URL change; observed
+content and paint activity remain diagnostic.
+
+An empty structured export is a valid observation, distinct from a missing
+file. A PDF viewer can therefore produce an explicit
+\texttt{[No exportable DOM content]} marker while its screenshot shows the
+rendered document. The actor receives no OCR or extracted PDF text. The
+structured capture is viewport-oriented and bounded; selected-node text can
+retain hidden, collapsed or partly offscreen content. Screenshots can preserve
+painted frame, shadow-tree, image, canvas and CSS-generated content absent from
+the text projection. Visible-text handling for scrolled inline-rich paragraphs
+covers \texttt{<p>} elements.
+
+Native verifiers retain all available states in their format, including
+navigation-flagged ones. Audit eligibility requires paired capture without
+navigation during acquisition and uses identical state indices on both sides.
+A saved empty export counts as present. Unavailable audits have no loss value.
+
+\subsection{Evaluation and operational outcomes}
+Both native verifiers receive the same task, executed-action history, final
+answer and frozen rubric, with their own representation as page evidence.
+The controlled native configuration uses up to five evidence items per
+criterion, one voting instance, a screenshot keypoint threshold of three and a
+115,000-token input guard. Inventory and adjudication receive all eligible
+paired evidence from that recording, beyond the native selections, together
+with both native results. The common completion judge receives screenshots and
+DOM-model text from the same run in both arms. Completion and native process or
+outcome scores remain auxiliary to the source-loss measurement.
+
+Judges share a verified URL timeline, including the initial state. Navigation
+arguments express intent; observed metadata establishes location. A required URL
+already supplied by shared context need not appear in screenshot pixels, but
+page-specific facts and action effects require evidence. Instructions and final
+claims do not prove execution.
+
+Native validation operations permit an initial response and one correction.
+Grouped-analysis fallback can create individual criterion/state operations with
+the same budget. Audit validation has a separate three-attempt budget.
+All recorded validation usage is included in its stage's totals. Failed actor
+transport attempts are separately recorded, with bounded retries for transient
+errors. A first technical failure permits one fresh additional attempt under
+the launcher's shared policy. If that attempt is also technical, the final
+outcome remains technical. Final-attempt efficiency and earlier technical
+usage remain separate. Figure~\ref{fig:pipeline} shows the measurement boundary.
+
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[
+  font=\small, node distance=5mm,
+  common/.style={draw=black!45,rounded corners=2pt,align=center,inner sep=5pt,fill=black!2},
+  dom/.style={common,draw=domred,fill=domred!7,text width=2.65in},
+  shot/.style={common,draw=screenorange,fill=screenorange!10,text width=2.65in},
+  arrow/.style={-{Latex[length=2mm]},line width=.7pt}
+]
+\node[common,text width=5.8in] (task) {Task definition and shared actor settings};
+\node[dom,below=6mm of task,xshift=-1.52in] (da) {DOM actor\\Text and executable references};
+\node[shot,below=6mm of task,xshift=1.52in] (sa) {Screenshot actor\\Image and coordinate actions};
+\node[dom,below=of da] (dr) {DOM-driven recording\\Private screenshot--DOM pairs};
+\node[shot,below=of sa] (sr) {Screenshot-driven recording\\Private screenshot--DOM pairs};
+\node[dom,below=of dr] (dv) {Evaluation of this recording\\Frozen rubric; both native verifiers\\Completion; inventory and adjudication};
+\node[shot,below=of sr] (sv) {Evaluation of this recording\\Frozen rubric; both native verifiers\\Completion; inventory and adjudication};
+\node[dom,below=of dv] (do) {Turns and matching-verifier tokens\\Screenshot loss; DOM loss};
+\node[shot,below=of sv] (so) {Turns and matching-verifier tokens\\Screenshot loss; DOM loss};
+\draw[arrow] (task.south) -- (da.north);
+\draw[arrow] (task.south) -- (sa.north);
+\draw[arrow,domred] (da)--(dr);\draw[arrow,domred] (dr)--(dv);\draw[arrow,domred] (dv)--(do);
+\draw[arrow,screenorange] (sa)--(sr);\draw[arrow,screenorange] (sr)--(sv);\draw[arrow,screenorange] (sv)--(so);
+\end{tikzpicture}
+\caption{Independent executions, paired evidence within each execution.
+The same frozen task rubric is used in both branches. Each audit compares only
+its own recording's formats; the arm comparison retains which actor selected
+the trajectory. No source evidence crosses between the recordings.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Measures and Analysis}
+\label{sec:measures}
+\subsection{Units and comparison cohorts}
+Index a final recording by task $t$, trial $r\in\{1,\ldots,k\}$ and
+driver $a\in\{D,S\}$. Each retains formats $m\in\{D,S\}$ regardless
+of its driver: either driver can produce a loss in either format.
+
+Let $e_{t,r,a}=1$ when a final recording exists with a nontechnical outcome.
+The fully matched task panel is
+\begin{equation}
+ \mathcal P=\{t:e_{t,r,a}=1\text{ for every }r,a\},\qquad
+ N_a=|\mathcal P|k.
+ \label{eq:panel}
+\end{equation}
+This panel holds task membership fixed across arms and trials. We also retain
+available nontechnical recordings and task/trial pairs where both arms qualify
+as separate coverage views. Table~\ref{tab:cohorts} reconciles their denominators.
+Completion grades and loss values are not selection criteria.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+Coverage view & Recordings & Task/trial pairs \\
+\midrule
+Complete schedule: 40 tasks, two arms, three trials & 240 & 120 \\
+Available final nontechnical recordings & 234 & --- \\
+Nontechnical in both arms within a task/trial & 232 & 116 \\
+Same tasks in both arms in every trial & 228 & 114 \\
+\bottomrule
+\end{tabularx}
+\caption{Comparison cohorts. There are six final technical outcomes.
+The primary panel excludes \texttt{task\_27} and \texttt{task\_33} across all
+arms and trials, leaving 38 tasks and 302 frozen criteria per driving arm per
+trial. The 114 pairs give 114 recordings in each arm.}
+\label{tab:cohorts}
+\end{table}
+
+\subsection{Model turns and token usage}
+\label{sec:tokens}
+A model turn is one received actor response, including a rejected proposal,
+a parse failure or a terminal answer. Failed transport attempts do not consume
+a turn. For recording $i=(t,r,a)$, let $J_i$ contain its received responses,
+$z_j$ their reported total tokens, and $V_i^D,V_i^S$ the two native verifier
+totals, including validation calls. Then
+\begin{equation}
+ M_i=|J_i|,\qquad A_i=\sum_{j\in J_i}z_j.
+ \label{eq:turns}
+\end{equation}
+The three token scopes, reported in this order, are
+\begin{align}
+ T_i^{\mathrm{matching}} &= A_i+V_i^{a},\label{eq:matching}\\
+ T_i^{\mathrm{both}} &= A_i+V_i^D+V_i^S,\label{eq:both}\\
+ T_i^{\mathrm{actor}} &= A_i.\label{eq:actor}
+\end{align}
+The matching verifier is DOM for a DOM driver and screenshot for a screenshot
+driver. Both verifiers run on every recording. Common completion, inventory,
+adjudication, rubrics and technical attempts are separately accounted overhead.
+
+Cached input belongs to input tokens, and reasoning belongs to output tokens;
+neither is added twice. Provider totals are preserved when native input/output
+components are incomplete. Missing usage is unknown. For known input $x_j$ and
+output $y_j$, per-turn means use their respective known-usage response sets:
+\begin{equation}
+ \bar x_i=\frac{\sum_{j\in J_i^x}x_j}{|J_i^x|},\qquad
+ \bar y_i=\frac{\sum_{j\in J_i^y}y_j}{|J_i^y|}.
+ \label{eq:perturn}
+\end{equation}
+An empty known-usage set has no mean. For comparable arm totals $X_D,X_S$, the
+relative DOM reduction is
+\begin{equation}
+ R_X=100\frac{X_S-X_D}{X_S}.
+ \label{eq:reduction}
+\end{equation}
+Negative values indicate greater DOM usage. Categories use per-recording means
+because the retained hard and complex groups contain fewer tasks than the easy
+and medium groups. Tokens measure recorded model work; they do not establish
+monetary cost or task correctness.
+
+\subsection{Directional evidence loss}
+Reported flags use a recorded human decision where available and the automated
+decision otherwise. Original automated responses and human validation records
+remain separately identifiable. The rule applies before either evidence scope.
+\label{sec:loss}
+Each frozen criterion $c$ specifies required evidence items $\mathcal I_c$.
+The unscoped view sets the scope indicator $h_{t,r,a,c,m}=1$. A defined-scope
+sensitivity sets it from the finding's primary category: exact text and values,
+URLs, control states, table entries, label--value links, capture omissions, or
+operative rules and conditions. Both formats use the same scope.
+Let $B_{t,r,a,c,u,m}$ be one when required
+item $u$ is available at the criterion's specificity in format $m$, including
+eligible shared context. A directional loss occurs when one representation
+omits an item the other preserves:
+\begin{align}
+ \ell_{t,r,a,c,S}&=h_{t,r,a,c,S}\,\mathbf1\{\exists u\in\mathcal I_c:
+ B_{t,r,a,c,u,S}=0\land B_{t,r,a,c,u,D}=1\},\label{eq:lossS}\\
+ \ell_{t,r,a,c,D}&=h_{t,r,a,c,D}\,\mathbf1\{\exists u\in\mathcal I_c:
+ B_{t,r,a,c,u,D}=0\land B_{t,r,a,c,u,S}=1\}.\label{eq:lossD}
+\end{align}
+A criterion contributes at most one loss per format. Different required items
+can be missing on the two sides, producing both flags. An item missing from
+both channels produces neither flag; zero directional loss is therefore not a
+measure of complete evidence.
+
+For audited criterion observations $C_a$ under driver $a$, define
+\begin{align}
+ L_{a,m}&=\sum_{(t,r,c)\in C_a}\ell_{t,r,a,c,m},&
+ p_{a,m}&=100\frac{L_{a,m}}{|C_a|},\label{eq:rates}\\
+ \Delta_a&=p_{a,S}-p_{a,D},&
+ R_a^{\mathrm{loss}}&=100\frac{L_{a,S}-L_{a,D}}{L_{a,S}}
+ \quad(L_{a,S}>0).\label{eq:losscontrast}
+\end{align}
+The gap $\Delta_a$ is in percentage points. All audited frozen criteria remain
+in the denominator, including no-loss decisions; native side-effect penalties
+do not add source-audit criteria. Criteria receive equal weight, so tasks with
+more criteria contribute more to a pooled loss rate. A single omitted fact can
+affect several criteria.
+
+A verifier miss is a separate annotation: required support was available, but
+the native verifier overlooked or misinterpreted it. Neither a difference in
+native scores nor an actor's unsupported answer is automatically source loss.
+
+\subsection{Categories, coverage and uncertainty}
+An AI assistant assigned categories after outcomes and audit findings were
+visible, with no separate paid annotation calls. They are neither blinded human
+labels nor a prespecified classification. The 52 outside-scope assignments
+concern definitions, causal explanations and methodological qualifications:
+six screenshot-side and 46 DOM-side findings. Original automated flags remain in the criterion
+export beside \texttt{screenshot\_counted\_loss} and
+\texttt{dom\_model\_counted\_loss}. Human validation by the study author covers
+two no-loss criterion/format decisions; the broader validation sample is incomplete.
+Unclassified findings retain their flags and annotation coverage.
+
+Evidence intervals use 20,000 paired task-then-trial bootstrap draws with seed
+zero. For each draw, tasks are sampled with replacement; trials are then sampled
+within each selected task. Whole criteria and both formats travel together.
+The pooled rate and $\Delta_a$ are recomputed from those counts. The 2.5th and
+97.5th inclusive empirical percentiles form the interval. The same task/trial draws retain both actor arms for efficiency intervals,
+aggregating usage before applying Equation~\ref{eq:reduction}. Intervals hold
+source labels and scope assignments fixed; they do not adjust for outcome-informed
+category selection, annotation error or shared-site effects.
+
+\section{Results}
+\label{sec:results}
+\subsection{Execution work on the matched panel}
+The matched panel contains 114 recordings per arm. Table~\ref{tab:usage} reports
+provider totals from the final recordings and specified native verifiers.
+Actor response input/output usage is complete on this panel. Some native calls
+report totals without a complete billing-component split, so exact monetary
+cost coverage is weaker than total-token coverage.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+Measurement & DOM & Screenshot & DOM reduction \\
+\midrule
+Actor + matching verifier tokens & 43,063,232 & 46,672,549 & 7.73\% \\
+Actor + both verifiers tokens & 75,342,700 & 84,164,906 & 10.48\% \\
+Actor-only tokens & 10,440,825 & 10,780,367 & 3.15\% \\
+Model turns & 2,416 & 2,823 & 14.42\% \\
+\bottomrule
+\end{tabularx}
+\caption{Primary matched-panel totals over three trials. Every percentage uses
+the screenshot total as its denominator. Validation calls remain in native usage;
+other judging and technical-attempt costs are separately retained.}
+\label{tab:usage}
+\end{table}
+
+Mean turns are 21.19 for DOM and 24.76 for screenshots, with medians 14 and 16.
+Pooled actor tokens per turn are 4,321.53 and 3,818.76. DOM therefore uses fewer
+turns but more tokens per turn; its aggregate saving depends on the accounting scope.
+
+Trial 2 has slightly more DOM turns but fewer matching-verifier tokens.
+Appendix~\ref{app:trials} retains all trial totals and turn distributions.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+Arm & Actor tokens & Matching verifier & States & Verifier/state \\
+\midrule
+DOM & 10,440,825 & 32,622,407 & 2,413 & 13,519.44 \\
+Screenshot & 10,780,367 & 35,892,182 & 2,823 & 12,714.20 \\
+\bottomrule
+\end{tabularx}
+\caption{Actor/native decomposition. Verifier/state divides total native tokens
+by captured states, including global stages; it is not a marginal state cost.}
+\label{tab:decomposition}
+\end{table}
+
+The verifier difference supplies 90.59\% of the matching-inclusive saving.
+DOM retains fewer states but has higher verifier tokens per state
+(Table~\ref{tab:decomposition}); the decomposition does not establish that
+shorter execution alone caused the saving.
+
+Paired 95\% efficiency intervals span zero: matching-verifier tokens
+$[-15.18,24.78]\%$, both-verifier tokens $[-9.90,25.97]\%$, actor-only tokens
+$[-33.70,28.20]\%$, and turns $[-23.40,39.05]\%$. Median paired reductions are
+2.11\% for matching-verifier tokens and 5.74\% for turns. DOM uses fewer turns
+in 59 pairs, screenshots in 30, with 25 ties.
+
+Matched completion grades are 95 success / 18 failure / one uncertain for DOM
+and 98 / 15 / one for screenshots. In the 88 jointly successful pairs, DOM uses
+14.55\% fewer turns, 4.93\% fewer matching-verifier tokens and 9.26\% fewer
+both-verifier tokens, but 1.48\% more actor-only tokens. This outcome-conditioned
+view is diagnostic, not a replacement for the full matched panel.
+
+Three positive turn-gap pairs contribute 385 of the 407 net saved turns
+(94.6\%). Without them, the other 111 pairs have a 0.94\% DOM turn advantage
+and 0.36\% more matching-verifier tokens. Symmetrically retaining pairs where
+neither arm reaches 160 turns gives 112 pairs and reductions of 16.08\% and
+8.90\%, respectively. No retained run ended by the turn cap, though some reached
+199 or 200 responses. Long screenshot trajectories are legitimate costs and
+remain in the primary totals; these checks describe concentration and robustness.
+
+\begin{figure}[tb]
+\centering\resizebox{\linewidth}{0.58935992\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{groupplot}[group style={group size=2 by 2,horizontal sep=0.67in,vertical sep=0.65in},width=2.58in,height=1.30in,scale only axis,w8axis,xmin=0,xmax=132,ymin=-0.65,ymax=1.65,xtick={0,50,100},ytick={0,1},yticklabels={Screenshot,DOM},xlabel={Screenshot = 100},xmajorgrids=true,ymajorgrids=false]
+\nextgroupplot[title={Actor + matching verifier}]
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=domred] coordinates {(92.2667240651,1)};
+\node[anchor=west,font=\scriptsize] at (axis cs:94.2667240651,1){43.06M};
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=screenorange] coordinates {(100.0000000000,0)};
+\node[anchor=west,font=\scriptsize] at (axis cs:102.0000000000,0){46.67M};
+\addplot[gray,dashed,thin] coordinates {(100,-0.5)(100,1.5)};
+\nextgroupplot[title={Actor + both verifiers}]
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=domred] coordinates {(89.5179518171,1)};
+\node[anchor=west,font=\scriptsize] at (axis cs:91.5179518171,1){75.34M};
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=screenorange] coordinates {(100.0000000000,0)};
+\node[anchor=west,font=\scriptsize] at (axis cs:102.0000000000,0){84.16M};
+\addplot[gray,dashed,thin] coordinates {(100,-0.5)(100,1.5)};
+\nextgroupplot[title={Actor only}]
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=domred] coordinates {(96.8503669680,1)};
+\node[anchor=west,font=\scriptsize] at (axis cs:98.8503669680,1){10.44M};
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=screenorange] coordinates {(100.0000000000,0)};
+\node[anchor=west,font=\scriptsize] at (axis cs:102.0000000000,0){10.78M};
+\addplot[gray,dashed,thin] coordinates {(100,-0.5)(100,1.5)};
+\nextgroupplot[title={Model turns}]
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=domred] coordinates {(85.5827134254,1)};
+\node[anchor=west,font=\scriptsize] at (axis cs:87.5827134254,1){2,416};
+\addplot[xbar,/pgf/bar width=12pt,draw=none,fill=screenorange] coordinates {(100.0000000000,0)};
+\node[anchor=west,font=\scriptsize] at (axis cs:102.0000000000,0){2,823};
+\addplot[gray,dashed,thin] coordinates {(100,-0.5)(100,1.5)};
+\end{groupplot}
+\end{tikzpicture}%
+}
+\caption{Resource use on the matched panel. Each panel indexes the screenshot
+total to 100 and labels both recorded totals. Token scopes are actor plus
+matching verifier, actor plus both verifiers, and actor only, followed by model turns.}
+\label{fig:resource}
+\end{figure}
+
+\subsection{Evidence loss depends on the driving arm}
+Each driver contributes 302 frozen criteria per trial and 906 overall.
+Table~\ref{tab:loss} retains unscoped reported decisions alongside the defined counted scope,
+using identical recordings and denominators. The lower-loss point estimate
+reverses between driving arms in both views.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lrrX@{}}
+\toprule
+View / driver & Screenshot loss & DOM loss & Gap: pp [95\% interval] \\
+\midrule
+Unscoped / DOM & 59/906 (6.51\%) & 29/906 (3.20\%) & $3.31\;[-2.35,\,8.79]$ \\
+Unscoped / Screenshot & 4/906 (0.44\%) & 30/906 (3.31\%) & $-2.87\;[-7.64,\,0.23]$ \\
+Scope / DOM & 53/906 (5.85\%) & 7/906 (0.77\%) & $5.08\;[1.85,\,9.12]$ \\
+Scope / Screenshot & 4/906 (0.44\%) & 6/906 (0.66\%) & $-0.22\;[-1.32,\,0.76]$ \\
+\bottomrule
+\end{tabularx}
+\caption{Raw and defined-scope source-loss rates. Gaps are screenshot minus DOM
+in percentage points. Both unscoped intervals span zero; only the scoped DOM-driven
+interval is positive. Intervals do not adjust for category selection.}
+\label{tab:loss}
+\end{table}
+
+Pooled unscoped losses are 63 screenshot (3.48\%) and 59 DOM (3.26\%) among 1,812
+criterion observations: a 6.35\% relative DOM reduction. The defined scope gives
+57 (3.15\%) and 13 (0.72\%), or 77.19\%. This outcome-informed sensitivity
+conditions on a selected evidence definition; it is not a prespecified claim
+of format dominance. Pooling also hides the driver-specific pattern.
+
+\begin{figure}[tb]
+\centering\resizebox{\linewidth}{0.40076756\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=0.68in},width=2.60in,height=1.80in,scale only axis,w8axis,xmin=-0.4,xmax=1.8,ymin=-0.3,ymax=12,xtick={0,1},xticklabels={DOM loss,Screenshot loss},ytick={0,3,6,9,12},ylabel={Criterion loss rate (\%)},ymajorgrids=true]
+\nextgroupplot[title={DOM-driven}]
+\addplot[only marks,mark=*,mark size=2.5pt,color=domred,mark options={draw=domred,fill=domred},error bars/.cd,y dir=both,y explicit,error bar style={line width=0.8pt}] table[x=x,y=y,y error minus=minus,y error plus=plus,row sep=crcr] {
+x y minus plus\\
+0 0.7726269316 0.7726269316 0.9533709109\\
+};
+\node[anchor=west,align=left,font=\scriptsize] at (axis cs:0.13,0.7726269316){0.77\%\\7/906};
+\addplot[only marks,mark=*,mark size=2.5pt,color=screenorange,mark options={draw=screenorange,fill=screenorange},error bars/.cd,y dir=both,y explicit,error bar style={line width=0.8pt}] table[x=x,y=y,y error minus=minus,y error plus=plus,row sep=crcr] {
+x y minus plus\\
+1 5.8498896247 3.1832229581 4.0351678465\\
+};
+\node[anchor=west,align=left,font=\scriptsize] at (axis cs:1.13,5.8498896247){5.85\%\\53/906};
+\nextgroupplot[title={Screenshot-driven}]
+\addplot[only marks,mark=*,mark size=2.5pt,color=domred,mark options={draw=domred,fill=domred},error bars/.cd,y dir=both,y explicit,error bar style={line width=0.8pt}] table[x=x,y=y,y error minus=minus,y error plus=plus,row sep=crcr] {
+x y minus plus\\
+0 0.6622516556 0.6622516556 1.0799086231\\
+};
+\node[anchor=west,align=left,font=\scriptsize] at (axis cs:0.13,0.6622516556){0.66\%\\6/906};
+\addplot[only marks,mark=*,mark size=2.5pt,color=screenorange,mark options={draw=screenorange,fill=screenorange},error bars/.cd,y dir=both,y explicit,error bar style={line width=0.8pt}] table[x=x,y=y,y error minus=minus,y error plus=plus,row sep=crcr] {
+x y minus plus\\
+1 0.4415011038 0.4415011038 0.8614304923\\
+};
+\node[anchor=west,align=left,font=\scriptsize] at (axis cs:1.13,0.4415011038){0.44\%\\4/906};
+\end{groupplot}
+\end{tikzpicture}%
+}
+\caption{Defined-counted-scope sensitivity within each driver's trajectories.
+Points label counted findings and rates; whiskers show paired task-and-trial
+95\% intervals. Colours identify the format losing evidence, not the driver.
+Rate bars alone are not a test of their paired difference.}
+\label{fig:loss}
+\end{figure}
+
+\subsection{Difficulty-level comparisons}
+The panel retains ten easy, ten medium, nine hard and nine complex tasks. Every
+retained task appears in three trials per arm. Table~\ref{tab:difficulty}
+compares matching-verifier tokens and turns using the same category members.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+Difficulty & Recordings/arm & Matching-token reduction & Turn reduction \\
+\midrule
+Easy & 30 & $-5.78\%$ & 3.51\% \\
+Medium & 30 & 0.33\% & 8.56\% \\
+Hard & 27 & 8.80\% & 16.18\% \\
+Complex & 27 & 13.25\% & 17.88\% \\
+\bottomrule
+\end{tabularx}
+\caption{DOM reductions relative to screenshots by difficulty. Matching-token
+usage includes the actor and its matching native verifier. Negative values mean
+greater DOM usage. The common turn cap is unchanged across categories.}
+\label{tab:difficulty}
+\end{table}
+
+Easy DOM recordings use more matching-verifier tokens despite fewer turns.
+Medium matching-token totals are nearly equal; hard and complex tasks show larger
+DOM reductions. Actor-only DOM usage is higher for easy (11.23\%) and medium (10.94\%) tasks.
+Easy both-verifier totals are nearly equal.
+Figure~\ref{fig:difficulty} reports means without conflating unequal category
+sizes with research workload.
+
+In the defined-counted-scope sensitivity, DOM-driven recordings of
+easy and medium tasks have 16 and nine screenshot losses, respectively, and no DOM
+losses. Their screenshot-driven counterparts have no counted loss in either
+format. Hard DOM-driven recordings have 17 screenshot losses and no DOM losses;
+screenshot-driven hard recordings have neither. Complex DOM-driven recordings
+have 11 screenshot losses and seven DOM losses, whereas screenshot-driven
+complex recordings have four screenshot and six DOM losses. The criterion
+denominators per driver are 189, 204, 264 and 249 for easy through complex.
+
+\begin{figure}[tb]
+\centering\resizebox{\linewidth}{0.39721908\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=0.65in},width=2.65in,height=1.70in,scale only axis,w8axis,ybar,/pgf/bar width=10pt,xmin=0.5,xmax=4.5,xtick={1,2,3,4},xticklabels={Easy,Medium,Hard,Complex},ymin=0,ymajorgrids=true,nodes near coords,nodes near coords style={font=\scriptsize,rotate=90,anchor=west},point meta=explicit symbolic]
+\nextgroupplot[title={Actor + matching verifier},ylabel={Mean tokens per recording (thousands)},ymax=935.801250000,legend style={at={(0,1.24)},anchor=south west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot[fill=domred,draw=none] coordinates {(1,106.4334000000) [106.4] (2,375.4594000000) [375.5] (3,410.0543703704) [410.1] (4,649.4437037037) [649.4]};
+\addlegendentry{DOM}
+\addplot[fill=screenorange,draw=none] coordinates {(1,100.6130666667) [100.6] (2,376.7153333333) [376.7] (3,449.6070370370) [449.6] (4,748.6410000000) [748.6]};
+\addlegendentry{Screenshot}
+\nextgroupplot[title={Model turns},ylabel={Mean turns per recording},ymax=59.305555556,legend style={at={(0,1.24)},anchor=south west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot[fill=domred,draw=none] coordinates {(1,3.6666666667) [3.7] (2,22.8000000000) [22.8] (3,21.1111111111) [21.1] (4,38.9629629630) [39.0]};
+\addplot[fill=screenorange,draw=none] coordinates {(1,3.8000000000) [3.8] (2,24.9333333333) [24.9] (3,25.1851851852) [25.2] (4,47.4444444444) [47.4]};
+\end{groupplot}
+\end{tikzpicture}%
+}
+\caption{Mean actor-plus-matching-verifier tokens and model turns by difficulty.
+The same tasks and trials contribute to both arms within each category.
+Means use 30 recordings per easy/medium arm and 27 per hard/complex arm.}
+\label{fig:difficulty}
+\end{figure}
+
+\begin{figure}[tb]
+\centering\resizebox{\linewidth}{0.40270801\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=0.65in},width=2.65in,height=1.70in,scale only axis,w8axis,ybar,/pgf/bar width=10pt,xmin=0.5,xmax=4.5,xtick={1,2,3,4},xticklabels={Easy,Medium,Hard,Complex},ymin=0,ymax=10.5,ytick={0,2,4,6,8,10},ylabel={Criterion loss rate (\%)},ymajorgrids=true,nodes near coords,nodes near coords style={font=\scriptsize},point meta=explicit symbolic]
+\nextgroupplot[title={DOM-driven},legend style={at={(0,1.24)},anchor=south west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot[fill=domred,draw=none] coordinates {(1,0.0000000000) [0] (2,0.0000000000) [0] (3,0.0000000000) [0] (4,2.8112449799) [7]};
+\addlegendentry{DOM loss}
+\addplot[fill=screenorange,draw=none] coordinates {(1,8.4656084656) [16] (2,4.4117647059) [9] (3,6.4393939394) [17] (4,4.4176706827) [11]};
+\addlegendentry{Screenshot loss}
+\nextgroupplot[title={Screenshot-driven},legend style={at={(0,1.24)},anchor=south west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot[fill=domred,draw=none] coordinates {(1,0.0000000000) [0] (2,0.0000000000) [0] (3,0.0000000000) [0] (4,2.4096385542) [6]};
+\addplot[fill=screenorange,draw=none] coordinates {(1,0.0000000000) [0] (2,0.0000000000) [0] (3,0.0000000000) [0] (4,1.6064257028) [4]};
+\end{groupplot}
+\end{tikzpicture}%
+}
+\caption{Defined-counted-scope sensitivity by difficulty and driver, with findings
+above bars. Dark red denotes DOM-format loss and orange screenshot-format loss.
+Each panel compares formats within its own recordings; zero bars do not imply
+complete evidence. No category-specific uncertainty interval is estimated.}
+\label{fig:difficulty-loss}
+\end{figure}
+
+\subsection{What the category annotations establish}
+The panel has 70 counted criterion/format findings: 57 screenshot-side and
+13 DOM-side losses. Each has a primary descriptive category
+(Table~\ref{tab:categories}). Missing support concerns exact values, table entries,
+operative rules and capture omissions. A label describes the
+required fact, not the technical mechanism that caused its absence.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{DOM-driven} & \multicolumn{2}{c}{Screenshot-driven} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Category & Screenshot & DOM & Screenshot & DOM \\
+\midrule
+Exact text and values & 23 & 2 & 2 & 3 \\
+Table entries & 3 & 0 & 0 & 0 \\
+Capture omissions & 0 & 3 & 0 & 3 \\
+Rules and conditions & 27 & 2 & 2 & 0 \\
+\midrule
+Total & 53 & 7 & 4 & 6 \\
+\bottomrule
+\end{tabularx}
+\caption{Categories of positive representation--criterion findings. Category
+assignment does not alter accepted flags. All 70 counted findings have descriptive
+annotations. URLs, control states, label--value links and Unclassified have zero
+counted findings. Counts are criterion/format observations, not independent facts.}
+\label{tab:categories}
+\end{table}
+
+Counted DOM-driven screenshot losses affect 15 tasks and 31 distinct
+task/criterion labels; DOM losses affect four tasks and five labels.
+Screenshot-driven losses affect two tasks and three labels per format.
+\texttt{task\_30}, \texttt{task\_10} and \texttt{task\_36} contribute 25 of 53
+DOM-driven screenshot findings. Rule gaps span eight tasks: seven on the
+screenshot side, with the two DOM findings on \texttt{task\_32} and
+\texttt{task\_36}; restart rules and museum policies contribute 16 of 29
+screenshot rule findings.
+
+\texttt{task\_38} criterion 5 contributes six DOM findings across six records.
+A diagnostic without that task gives screenshot/DOM counts of 51/4 under the
+DOM driver and 4/3 under the screenshot driver. Neither distinct labels nor
+repeated records make these independent omissions.
+
+Human validation by the study author covers two criterion/format decisions:
+in trials 1 and 2, the DOM recordings of \texttt{task\_36}, zero-based
+criterion 7, have no decision-essential evidence loss. Reported flags use
+the human decision where available and the automated decision otherwise.
+Original automated responses and human validation records are retained
+separately. The broader validation sample is incomplete.
+
+\subsection{Captured-state coverage}
+Both formats are present in all 5,236 matched states (Table~\ref{tab:coverage}).
+The audit uses 5,127; 109 navigation-flagged states remain available to native
+verifiers but outside directional decisions.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+Driver & Captured states & Audit-eligible & Navigation-flagged \\
+\midrule
+DOM & 2,413 & 2,388 & 25 \\
+Screenshot & 2,823 & 2,739 & 84 \\
+Total & 5,236 & 5,127 & 109 \\
+\bottomrule
+\end{tabularx}
+\caption{State coverage on the matched panel. Navigation counts describe capture
+eligibility, not task failure. A captured empty DOM export is present evidence;
+there are no missing-format gaps on this panel.}
+\label{tab:coverage}
+\end{table}
+
+\subsection{Stored observation sizes}
+Every artifact in Table~\ref{tab:sizes} is present in all 5,236 manifest-listed
+states of the matched 228 recordings, including navigation-flagged states.
+Sizes are logical file bytes divided by 1,024 for KiB; means weight files and
+p95 uses inclusive linear interpolation. Technical attempts are outside this population.
+
+\begin{table}[tb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+Artifact & Mean KiB & Median KiB & p95 KiB \\
+\midrule
+\texttt{dom.json} & 162.26 & 132.55 & 412.41 \\
+\texttt{dom\_full.txt} & 37.28 & 29.75 & 100.12 \\
+\texttt{dom\_model.json} & 5.71 & 4.95 & 11.31 \\
+\texttt{dom\_model.txt} & 4.46 & 3.79 & 9.46 \\
+\texttt{screenshot.png} & 231.74 & 162.97 & 681.75 \\
+\bottomrule
+\end{tabularx}
+\caption{Stored sizes of paired observation artifacts. Each row has 5,236 files;
+all PNG screenshots are $1365\times768$ pixels. Byte sizes are not token counts.}
+\label{tab:sizes}
+\end{table}
+
+Compact DOM-model JSON occupies 96.48\% fewer bytes than the structured
+DOM export, and compact text occupies 88.04\% fewer bytes than the readable
+DOM export. These are storage ratios within the same state population, not
+measurements of token consumption or equivalent information coverage. The actor
+receives compact text plus executable references, or its screenshot; raw and
+readable DOM exports are private capture artifacts.
+
+\begin{figure}[tb]
+\centering\resizebox{\linewidth}{0.55361591\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{axis}[w8axis,width=4.65in,height=2.75in,scale only axis,xmin=0,xmax=270,ymin=-0.6,ymax=4.6,xtick={0,50,100,150,200,250},ytick={0,1,2,3,4},yticklabels={\texttt{screenshot.png},\texttt{dom\_model.txt},\texttt{dom\_model.json},\texttt{dom\_full.txt},\texttt{dom.json}},xlabel={Mean stored size (KiB)},xmajorgrids=true,ymajorgrids=false]
+\addplot[xbar,/pgf/bar width=13pt,fill=domred!65,draw=none] coordinates {(162.2573512626,4)};
+\node[anchor=west,font=\small] at (axis cs:165.2573512626,4){162.26};
+\addplot[xbar,/pgf/bar width=13pt,fill=domred!78,draw=none] coordinates {(37.2764057949,3)};
+\node[anchor=west,font=\small] at (axis cs:40.2764057949,3){37.28};
+\addplot[xbar,/pgf/bar width=13pt,fill=domred!90,draw=none] coordinates {(5.7141447133,2)};
+\node[anchor=west,font=\small] at (axis cs:8.7141447133,2){5.71};
+\addplot[xbar,/pgf/bar width=13pt,fill=domred,draw=none] coordinates {(4.4567725617,1)};
+\node[anchor=west,font=\small] at (axis cs:7.4567725617,1){4.46};
+\addplot[xbar,/pgf/bar width=13pt,fill=screenorange,draw=none] coordinates {(231.7438058409,0)};
+\node[anchor=west,font=\small] at (axis cs:234.7438058409,0){231.74};
+\end{axis}
+\end{tikzpicture}%
+}
+\caption{Mean stored KiB for five observation artifacts on a linear axis
+starting at zero. Every bar uses the same 5,236 paired states; labels retain
+mean values, and Table~\ref{tab:sizes} gives the median and p95.}
+\label{fig:sizes}
+\end{figure}
+
+Executable-reference snapshots occur only in the 2,413 DOM-driven states;
+\texttt{agent\_browser\_actions.txt} averages 0.98 KiB there. It is outside
+the five-artifact population comparison. DOM-diff is part of the representation's
+development history; no DOM-diff artifacts occur in these selected states.
+
+\FloatBarrier
+\section{Discussion and Limitations}
+\label{sec:discussion}
+\paragraph{Efficiency and answer quality.}
+Fewer turns and tokens do not establish greater answer accuracy. The DOM arm's
+larger tokens per turn illustrate why observation size, execution length and
+total usage require separate reporting. Early termination can lower usage;
+completion diagnostics provide context without selecting successful runs.
+
+\paragraph{Driving policy and capture boundaries.}
+Independent actors visit different pages, scroll differently and terminate at
+different points. The driver-specific reversal does not isolate navigation,
+scroll depth, stopping behaviour or page drift as its cause. Reference clicks
+can scroll targets into view, unlike coordinate clicks. Viewport selection,
+accessible names, text projection, media resolution and frame coverage also
+alter what survives; PDF empty exports are one example. Sequential capture and
+eligibility further constrain the record. The comparison concerns complete
+configured interfaces, not an isolated substitution of pixels for text or an
+intrinsic limit of all DOM and screenshot representations.
+
+NPS/Bodie Island captures expose a compact-projection boundary: browser-side
+table-cell clipping at 180 characters and coverage marking can omit article
+text preserved in the structured/full DOM. This is upstream of the Python
+text renderer. The browser-side correction remains open; these recordings
+measure the existing projection.
+
+\paragraph{Judgment validity.}
+Native results can anchor automated inventory and adjudication. Citations aid
+inspection, but independent agreement, calibrated no-loss accuracy and complete
+blinded human validation are not established. Outcome-informed AI-assigned categories and
+the incomplete validation sample limit interpretation. Provenance checks and
+bootstrap intervals do not validate judgments or account for scope selection.
+
+\paragraph{Corpus and analysis policy.}
+Forty read-only research tasks and three trials provide little basis for
+extrapolation to authenticated, transactional or visually intensive work.
+No probability-sampling or preregistered collection design is established;
+difficulty labels describe scope rather than an externally calibrated scale.
+Fresh profiles and alternating order address browser-local state and fixed
+sequencing, not changing pages or model aliases. The matched panel balances
+task membership after technical exclusion without establishing equivalent
+technical exposure in both arms.
+
+\paragraph{Reproduction and cost.}
+Saved-label arithmetic requires no model calls. Regrading can change judgments;
+recollection adds execution and website drift. Known provider totals can coexist
+with missing billing components, so token comparisons are stronger than exact
+dollar-cost claims. Judge stages and technical attempts remain in full operational
+accounting, separately from the arm comparison.
+
+\section{Conclusion}
+\label{sec:conclusion}
+\bench\ combines independent DOM and screenshot browser agents with paired
+recordings of each execution. Across the same 38 tasks in three trials, DOM
+uses 14.42\% fewer model turns and 7.73\% fewer actor-plus-matching-verifier
+tokens, with paired efficiency intervals spanning zero. Raw evidence losses
+show a 6.35\% pooled DOM reduction; the outcome-informed counted scope gives
+77.19\%. Both views retain driver-specific differences and unchanged source
+flags. Compact representation offers useful efficiency and storage trade-offs,
+not a demonstrated universal advantage or equivalent answer accuracy.
+
+Driver identity and within-recording pairing distinguish representation gaps
+from trajectory selection. General claims about format superiority or answer
+correctness require broader task populations and independently validated judgments.
+
+\section*{Data and Code Availability}
+The \href{\codeurl}{\bench\ repository} contains browser recording, trajectory
+preparation, evaluation and offline aggregation code. The
+\href{\dataurl}{\tasks\ dataset} contains task definitions, frozen rubrics,
+recordings, paired trajectories, judgments and numerical results. The
+\href{https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/blob/main/results/technical-report.md}{technical report}
+provides the collection's published measurement record. The analysis inputs
+are identified by the
+\href{https://github.com/wootzapp/w8-domdiff-bench/tree/1ed4bbdc2a333280095c016efe7f6e521f557730}{analysis code snapshot}
+and \href{https://huggingface.co/datasets/WootzappLab/browser-agent-tasks/tree/e3c0a655d97bb7af5f1edb8701c39d0271939740}{dataset snapshot}.
+Recordings, evaluation receipts and source citations bind each reported finding
+to its task, trial and driver.
+
+\section*{Responsible Use}
+The tasks concern public, read-only browsing. Browser records can nevertheless
+contain identifying or third-party page content; redistribution should minimize
+sensitive material and respect source permissions. Source-availability labels
+are not validated rewards, expert annotations or application-state correctness
+oracles. Facts absent from both representations can remain undetected.
+
+\begin{thebibliography}{10}\small
+\bibitem[Enomoto et~al.(2026)]{enomoto2026}
+Masafumi Enomoto, Ryoma Obara, Haochen Zhang, and Masafumi Oyamada.
+\newblock Revisiting observation reduction for web agents: Comprehensive evaluation with a lightweight framework.
+\newblock \emph{arXiv preprint arXiv:2605.29397}, 2026.
+\newblock \url{https://arxiv.org/abs/2605.29397}.
+
+\bibitem[Gan et~al.(2026)]{gan2026}
+Chengguang Gan, Zimeng He, Yoshihiro Tsujii, Ken-ichiro Kobayashi, Hiroki Itoh, and Kotaro Funakoshi.
+\newblock Auditing web agent evaluation on WebArena-Lite: Human review of outcomes and trajectories.
+\newblock \emph{arXiv preprint arXiv:2610.01491}, 2026.
+\newblock \url{https://arxiv.org/abs/2610.01491}.
+
+\bibitem[He et~al.(2024)]{he2024}
+Hongliang He, Wenlin Yao, Kaixin Ma, Wenhao Yu, Yong Dai, Hongming Zhang, Zhenzhong Lan, and Dong Yu.
+\newblock WebVoyager: Building an end-to-end web agent with large multimodal models.
+\newblock In \emph{Proceedings of ACL}, pages 6864--6890, 2024.
+\newblock \url{https://doi.org/10.18653/v1/2024.acl-long.371}.
+
+\bibitem[Koh et~al.(2024)]{koh2024}
+Jing Yu Koh, Robert Lo, Lawrence Jang, Vikram Duvvur, Ming Lim, Po-Yu Huang, Graham Neubig, Shuyan Zhou, Russ Salakhutdinov, and Daniel Fried.
+\newblock VisualWebArena: Evaluating multimodal agents on realistic visual web tasks.
+\newblock In \emph{Proceedings of ACL}, pages 881--905, 2024.
+\newblock \url{https://doi.org/10.18653/v1/2024.acl-long.50}.
+
+\bibitem[Le~Sellier~de~Chezelles et~al.(2025)]{browsergym2025}
+Thibault Le Sellier de Chezelles, Maxime Gasse, Alexandre Lacoste, Massimo Caccia, Alexandre Drouin, L\'eo Boisvert, Megh Thakkar, et~al.
+\newblock The BrowserGym ecosystem for web agent research.
+\newblock \emph{Transactions on Machine Learning Research}, 2025.
+\newblock \url{https://openreview.net/forum?id=5298fKGmv3}.
+
+\bibitem[Rosset et~al.(2026)]{rosset2026}
+Corby Rosset, Pratyusha Sharma, Andrew Zhao, Miguel Gonzalez-Fernandez, and Ahmed Awadallah.
+\newblock The art of building verifiers for computer use agents.
+\newblock \emph{arXiv preprint arXiv:2604.06240}, 2026.
+\newblock \url{https://arxiv.org/abs/2604.06240}.
+
+\bibitem[Xue et~al.(2025)]{xue2025}
+Tianci Xue, Weijian Qi, Tianneng Shi, Chan Hee Song, Boyu Gou, Dawn Song, Huan Sun, and Yu Su.
+\newblock An illusion of progress? Assessing the current state of web agents.
+\newblock In \emph{Second Conference on Language Modeling}, 2025.
+\newblock \url{https://openreview.net/forum?id=6jZi4HSs6o}.
+
+\bibitem[Zhou et~al.(2024)]{zhou2024}
+Shuyan Zhou, Frank F.~Xu, Hao Zhu, Xuhui Zhou, Robert Lo, Abishek Sridhar, Xianyi Cheng, et~al.
+\newblock WebArena: A realistic web environment for building autonomous agents.
+\newblock In \emph{The Twelfth International Conference on Learning Representations}, 2024.
+\newblock \url{https://proceedings.iclr.cc/paper_files/paper/2024/hash/4410c0711e9154a7a2d26f9b3816d1ef-Abstract-Conference.html}.
+\end{thebibliography}
+
+\appendix
+\section{Reproducing the Saved-Label Analysis}
+\label{app:analysis}
+\paragraph{Input identity and extraction.}
+The ledger chooses each final attempt and retains technical history separately.
+Recording validation checks task/arm/trial identity, source artifacts, frozen
+rubric bindings, request isolation and effective controls. Criterion extraction
+reads the adjudicated directional flags, checks duplicated flags for agreement,
+and preserves the driving arm. Verifier misses and source-loss categories are
+separate fields. Category annotations join to the corresponding saved finding
+and supply the scope indicator $h$ in Equations~\ref{eq:lossS}--\ref{eq:lossD};
+missing annotations do not imply zero loss. Prepared-pair exports remain outside
+the immutable recording tree.
+
+The complete catalog has 318 criteria per driver/trial, or 1,908 observations
+over both arms and three trials. The matched panel has 302 per driver/trial,
+1,812 overall and 906 per driver. All 240 final audits remain available, including
+the six technical-outcome diagnostics outside comparison cohorts.
+
+\paragraph{Exact bootstrap construction.}
+For task $t$ and trial $r$ under driver $a$, let $n_t$ be its frozen criterion
+count and $s_{t,r,a},d_{t,r,a}$ its screenshot and DOM loss counts. In draw $b$,
+sample $T=|\mathcal P|$ task indices $I_{b,1},\ldots,I_{b,T}$ uniformly with
+replacement. For each sampled task, draw $k$ trial indices
+$R_{b,j,1},\ldots,R_{b,j,k}$ with replacement from its trials. The paired
+difference is
+\begin{equation}
+ \Delta_a^{(b)}=100\,
+ \frac{\displaystyle\sum_{j=1}^{T}\sum_{v=1}^{k}
+ (s_{I_{b,j},R_{b,j,v},a}-d_{I_{b,j},R_{b,j,v},a})}
+ {\displaystyle k\sum_{j=1}^{T}n_{I_{b,j}}}.
+ \label{eq:bootstrap}
+\end{equation}
+The same resampled counts give each format's rate and the relative reduction.
+The implementation uses Python's \texttt{random.Random(0)} and
+\texttt{statistics.quantiles(..., n=40, method="inclusive")}; the first and last
+cutpoints give the 95\% interval. Each driver retains its own paired formats.
+The screenshot driver has 3,639 draws with zero screenshot losses. These draws
+remain in rate and rate-difference intervals and are omitted only from its
+undefined relative-reduction interval.
+
+\section{Trial and Operational Summaries}
+\label{app:trials}
+\begin{table}[htb]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}llr*{3}{>{\raggedleft\arraybackslash}X}@{}}
+\toprule
+Trial & Arm & Turns & Actor + matching & Actor + both & Actor only \\
+\midrule
+1 & DOM & 867 & 15,279,673 & 26,704,249 & 3,770,412 \\
+1 & Screenshot & 1,112 & 17,178,645 & 30,883,759 & 4,227,397 \\
+2 & DOM & 854 & 14,576,938 & 25,549,965 & 3,555,058 \\
+2 & Screenshot & 847 & 14,676,836 & 26,516,102 & 3,216,458 \\
+3 & DOM & 695 & 13,206,621 & 23,088,486 & 3,115,355 \\
+3 & Screenshot & 864 & 14,817,068 & 26,765,045 & 3,336,512 \\
+\bottomrule
+\end{tabularx}
+\caption{Per-trial matched-panel token totals. Each row has 38 final nontechnical
+recordings. Tokens use provider-reported totals, not rounded figure labels.}
+\label{tab:trials}
+\end{table}
+
+\begin{figure}[htb]
+\centering\resizebox{\linewidth}{0.40593725\linewidth}{%
+\begin{tikzpicture}[font=\sffamily]
+\begin{axis}[w8axis,width=6.05in,height=2.20in,scale only axis,xmin=0.5,xmax=4.5,ymin=0,ymax=215,xtick={1,2,3,4},xticklabels={Easy,Medium,Hard,Complex},ylabel={Model turns per recording},ymajorgrids=true,boxplot/draw direction=y,boxplot/box extend=0.27,legend style={at={(0.01,0.99)},anchor=north west,draw=none,legend columns=2,font=\scriptsize}]
+\addplot+[boxplot prepared={lower whisker=2,lower quartile=2.0000000000,median=3.0000000000,upper quartile=5.7500000000,upper whisker=7,draw position=0.8300},draw=domred,fill=domred!22,forget plot] coordinates {};
+\addplot[only marks,mark=*,mark size=1.25pt,color=domred,opacity=0.72,] coordinates {(0.8505442531,2) (0.7954680071,2) (0.7611460286,4) (0.7574791453,4) (0.8769905359,6) (0.8919133366,2) (0.8459953664,2) (0.8644244841,3) (0.8365437487,3) (0.8952608636,6) (0.8773780331,2) (0.7554107750,2) (0.8836106415,7) (0.7600378363,6) (0.8644483170,7) (0.7813483431,2) (0.8844768384,2) (0.8362191830,3) (0.7999567836,3) (0.8184030832,6) (0.7592479507,2) (0.7736424915,2) (0.8555936622,4) (0.8520784267,5) (0.8473077667,7) (0.8125516331,2) (0.9045814904,2) (0.9021253008,3) (0.8578312977,3) (0.8525688914,6)};
+\addlegendentry{DOM}
+\addplot+[boxplot prepared={lower whisker=2,lower quartile=2.0000000000,median=3.0000000000,upper quartile=4.0000000000,upper whisker=7,draw position=1.1700},draw=screenorange,fill=screenorange!22,forget plot] coordinates {};
+\addplot[only marks,mark=square*,mark size=1.25pt,color=screenorange,opacity=0.72,] coordinates {(1.1982670096,2) (1.1533382136,2) (1.1152644758,4) (1.2032232510,3) (1.1738031484,8) (1.1415362813,3) (1.1678753038,2) (1.2284231752,3) (1.2351065274,3) (1.1486692795,6) (1.1807294746,2) (1.1432804087,2) (1.1841450045,5) (1.1456866838,3) (1.1537428501,8) (1.2285411528,4) (1.1290736390,2) (1.1884780717,3) (1.1076023015,3) (1.2198966221,6) (1.2130647461,2) (1.1309054164,2) (1.2264726346,4) (1.1037852052,4) (1.1454175591,9) (1.1175419200,4) (1.1625509050,2) (1.2144486405,3) (1.1295963313,3) (1.1028031952,7)};
+\addlegendentry{Screenshot}
+\addplot+[boxplot prepared={lower whisker=8,lower quartile=12.0000000000,median=17.0000000000,upper quartile=22.7500000000,upper whisker=30,draw position=1.8300},draw=domred,fill=domred!22,forget plot] coordinates {};
+\addplot[only marks,mark=*,mark size=1.25pt,color=domred,opacity=0.72,forget plot,] coordinates {(1.8156827760,19) (1.7847769567,22) (1.7686129568,11) (1.8420498579,11) (1.7998044199,9) (1.8557992317,22) (1.7849273166,77) (1.8963169666,21) (1.8097665252,23) (1.7708242919,25) (1.8493662227,13) (1.8940731830,21) (1.8210565732,12) (1.8981885741,11) (1.8299843721,8) (1.8187842937,14) (1.8480320178,97) (1.9042644758,28) (1.8973415512,14) (1.8240067709,29) (1.8686593268,14) (1.8296134043,21) (1.8343968240,12) (1.8728678551,11) (1.8171983774,8) (1.8651725358,14) (1.8616714317,30) (1.8948089530,17) (1.7722398950,17) (1.8643522676,53)};
+\addplot+[boxplot prepared={lower whisker=10,lower quartile=12.0000000000,median=16.5000000000,upper quartile=24.7500000000,upper whisker=40,draw position=2.1700},draw=screenorange,fill=screenorange!22,forget plot] coordinates {};
+\addplot[only marks,mark=square*,mark size=1.25pt,color=screenorange,opacity=0.72,forget plot,] coordinates {(2.2341135893,140) (2.2401889285,24) (2.0972059457,16) (2.2245460135,11) (2.2421792560,12) (2.2385815269,21) (2.1173146018,10) (2.2408943221,84) (2.2284903334,15) (2.2183560741,23) (2.1669981886,38) (2.1298559379,27) (2.2152820868,19) (2.2335295240,12) (2.1349195408,12) (2.1758401611,15) (2.1614129243,10) (2.2346525974,40) (2.1010766067,18) (2.2048009293,16) (2.1871559870,20) (2.0992548048,25) (2.2028829659,12) (2.0973987594,14) (2.2086926504,11) (2.1719138085,14) (2.2343656331,10) (2.1049123745,36) (2.2211975919,17) (2.1050035013,26)};
+\addplot+[boxplot prepared={lower whisker=8,lower quartile=11.5000000000,median=15.0000000000,upper quartile=28.0000000000,upper whisker=46,draw position=2.8300},draw=domred,fill=domred!22,forget plot] coordinates {};
+\addplot[only marks,mark=*,mark size=1.25pt,color=domred,opacity=0.72,forget plot,] coordinates {(2.8066464968,38) (2.8195448098,34) (2.8999093121,11) (2.8393347763,11) (2.7938296890,12) (2.7912513571,25) (2.8882177481,75) (2.7888804143,23) (2.7736832059,15) (2.7982496136,33) (2.8429184597,14) (2.8381135753,13) (2.8764566164,11) (2.8390713928,8) (2.7982631822,17) (2.8169344514,46) (2.8777181456,10) (2.8489759694,15) (2.8988616464,19) (2.8104106617,13) (2.8378917266,13) (2.8440886302,10) (2.8822436812,13) (2.7768210307,33) (2.8159765505,31) (2.8914938442,9) (2.7614600333,18)};
+\addplot+[boxplot prepared={lower whisker=6,lower quartile=12.0000000000,median=21.0000000000,upper quartile=36.0000000000,upper whisker=62,draw position=3.1700},draw=screenorange,fill=screenorange!22,forget plot] coordinates {};
+\addplot[only marks,mark=square*,mark size=1.25pt,color=screenorange,opacity=0.72,forget plot,] coordinates {(3.2184059420,38) (3.1573076056,10) (3.2194705978,21) (3.0964931841,9) (3.1497569237,6) (3.1067945056,18) (3.1928921865,40) (3.1360773648,27) (3.2003978106,34) (3.2365702140,46) (3.1140225653,51) (3.2247167443,21) (3.1039196227,9) (3.1521155762,13) (3.1594661092,17) (3.1683274320,62) (3.2414693483,23) (3.2113536782,41) (3.1413286044,32) (3.1354755178,10) (3.2244680306,19) (3.2271960759,9) (3.1716059758,11) (3.1466443596,16) (3.2442376022,54) (3.1423915318,15) (3.1224068568,28)};
+\addplot+[boxplot prepared={lower whisker=9,lower quartile=19.0000000000,median=24.0000000000,upper quartile=48.5000000000,upper whisker=59,draw position=3.8300},draw=domred,fill=domred!22,forget plot] coordinates {};
+\addplot[only marks,mark=*,mark size=1.25pt,color=domred,opacity=0.72,forget plot,] coordinates {(3.8870147182,40) (3.8768503097,39) (3.8551834108,48) (3.8987620448,52) (3.8938571866,24) (3.8672372755,17) (3.8841052114,99) (3.7920720110,19) (3.7761869835,11) (3.8555092774,37) (3.8621927805,59) (3.7800579393,22) (3.8143335910,10) (3.8915383649,22) (3.8392101151,17) (3.8417503872,200) (3.7841194659,24) (3.8339033373,9) (3.8335152091,49) (3.7683403460,59) (3.9022914040,19) (3.8407093401,32) (3.7559613324,24) (3.8708973802,16) (3.9017398571,55) (3.8434805042,24) (3.8029522454,25)};
+\addplot+[boxplot prepared={lower whisker=13,lower quartile=21.0000000000,median=30.0000000000,upper quartile=53.0000000000,upper whisker=94,draw position=4.1700},draw=screenorange,fill=screenorange!22,forget plot] coordinates {};
+\addplot[only marks,mark=square*,mark size=1.25pt,color=screenorange,opacity=0.72,forget plot,] coordinates {(4.1231261574,199) (4.1958789951,29) (4.1242661098,20) (4.1816531839,70) (4.1853358765,25) (4.2393634640,30) (4.1058397898,104) (4.1699959235,27) (4.2066146219,13) (4.1215840111,94) (4.1532100098,56) (4.1044343248,21) (4.2038821296,14) (4.1081651830,26) (4.1542637563,19) (4.2260283947,31) (4.1658450505,45) (4.2318932900,13) (4.2098875677,89) (4.2322985940,50) (4.1141104514,21) (4.1060344358,137) (4.1055489380,17) (4.2253281442,28) (4.1901104969,31) (4.1694857541,37) (4.1195315124,35)};
+\end{axis}
+\end{tikzpicture}%
+}
+\caption{Recording-level turn distributions by difficulty and arm. Every point
+is retained. Boxes show medians and interquartile ranges; whiskers extend to
+observed values within $1.5$ times the interquartile range. The maximum is
+200 turns for DOM and 199 for screenshots on this panel.}
+\label{fig:distributions}
+\end{figure}
+
+\paragraph{Recorded states and artifacts.}
+Normally $N$ executable actions produce $N+1$ states; rejections consume turns
+without another action or state. Raw indices begin at \texttt{steps/step\_001/},
+prepared indices at zero; \texttt{action.json} describes the outgoing action.
+Complete states retain structured DOM, detailed text, DOM-model JSON/text, PNG
+and capture metadata. DOM-only \texttt{agent\_browser\_actions.txt} contains the
+CLI's interactive references, not executable code authored by the actor.
+
+\paragraph{Observation sizes.}
+Mean DOM-model text sizes are 4.18\,KiB for DOM-driven states and 4.69\,KiB
+for screenshot-driven states; PNG means are 273.39 and 196.15\,KiB, respectively.
+The 2,413 DOM-driven reference files average 0.98\,KiB. Storage does not measure
+tokenization; instructions, schemas, memory and recent outcomes also consume
+context, while passive capture alone makes no actor model call.
+
+\paragraph{Shared limits and outcome separation.}
+The output cap includes thinking. Local input estimation can invoke
+\texttt{countTokens}; evidence is not silently truncated. Private stall
+advisories do not reject actions. Bounded recovery does not replay uncertain
+action delivery. Website blocks, actor failure and turn caps remain distinct
+from technical outcomes. Operational logs stay local; action histories, model
+receipts and evaluations accompany the dataset.
+
+\end{document}
