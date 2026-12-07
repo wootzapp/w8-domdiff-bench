@@ -715,7 +715,14 @@ Verifier and reporting divisions:
 ```
 
 Offline tests mock model/browser/process calls; shared fixtures are in
-`tests/conftest.py`. Browser tests require an idle isolated service:
+`tests/conftest.py`. The [GitHub Actions workflow](../.github/workflows/tests.yml)
+runs the suite on Python 3.12 for pull requests and default-branch pushes. It
+downloads the task catalog and tokenizer data before testing, checks dependencies
+and package integrity, and uploads a JUnit report. Model credentials are not
+required. The two browser fixture checks require a local W8 service and are
+skipped in that workflow.
+
+Browser tests require an idle isolated service:
 
 ```bash
 W8_CAPTURE_TEST_CDP="$(.venv/bin/python - <<'PY'
