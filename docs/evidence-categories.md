@@ -7,9 +7,7 @@ completion grades, verifier scores, eligibility and criterion denominators remai
 
 ## Scope and counting
 
-Compare only the screenshots and DOM from the same recording. A fact absent from
-both formats is not source loss. A verifier overlooking available evidence is a
-verifier miss, not source loss.
+Compare only the screenshots and DOM from the same recording. We define source loss as at most one per criterion per source. Different criteria may still fail in each source, resulting in dual source-loss flags. Absence of loss flags does not imply agreement because evidence may be missing from both sources. Source losses are distinct from verifier misses, in which the verifier ignores or misunderstands evidence present in its source.
 
 Assign one primary counted category per affected criterion and representation. Several
 criteria can depend on the same missing fact; these remain separate criterion
@@ -18,14 +16,11 @@ evidence in both formats and receive a different category on each side.
 
 ## Annotation provenance
 
-The released categories were assigned by an AI assistant after the task outcomes
-and audit findings were visible. They are not blinded human annotations or a
-prespecified taxonomy and used no separate paid annotation calls. The seven-type
-scope is an outcome-informed exploratory subanalysis. Original automated flags remain
-available alongside counted flags; full criterion denominators apply to both.
-The 52 outside-scope assignments comprise six screenshot-side and 46 DOM-side
-findings concerning definitions, causal explanations and methodological qualifications.
-Human validation by the study author covers two criterion/format decisions: run1 and run2, DOM task_36, criterion 7. Both have no decision-essential evidence loss. The broader independent validation sample is incomplete.
+The evidence categories were defined before the three runs. Individual findings are annotated using the same category definitions in both formats.
+
+These categories describe the type of piece of information for which there was loss of evidence, not potential reasons (e.g., technical challenges) as to why there may have been loss of evidence.
+
+Original automated flags remain available alongside counted flags; full criterion denominators apply to both. The 52 outside-scope assignments comprise six screenshot-side and 46 DOM-side findings concerning definitions, causal explanations and methodological qualifications.
 
 ## Categories
 

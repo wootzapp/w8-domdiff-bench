@@ -16,6 +16,8 @@ create the executable ledger. Comparison
 output records its `browser_profile_policy`, including any explicit nonfresh
 override; other browser build and environment checks still apply.
 
+Except when rejected (which still count towards turns but do not lead to new actions or states), N actions correspond to N + 1 states. Although we refer to steps/step_001/ in raw data, processed data uses indexing starting from zero. An action.json file corresponds to the action leading out of a given state.
+
 ## Locate an attempt
 
 ```text
@@ -179,15 +181,14 @@ Raw structured DOM, screenshot and DOM-arm references are captured before
 stored DOM projections and bulk artifact writes. Per-call operational trace
 writes remain durable during raw capture for crash receipts. Captures are sequential. Navigation flags identify observed navigation or URL
 changes; they do not detect every DOM mutation or animation. Timing and flags
-therefore matter when interpreting the two evidence formats for a state.
+therefore matter when interpreting the two evidence formats for a state. Capturing states by itself does not involve any calls to actors’ LLMs.
 
 A passive capture error sets `paired_complete: false`, removes the failed
 phase's partial files and records its error. When the active observation is
 usable, the actor continues without that error entering memory, prompt, progress
 or rejection feedback. Valid empty exports do not enter this failure path. Such
 a state can lack passive artifacts. An active observation error can end the run
-or trigger a bounded read-only transport retry. A capture retry does not replay
-an executed action.
+or trigger a bounded read-only transport retry. We did not attempt to resend actions when we were unsure whether they had been carried out or not, within the limits discussed above.
 
 ## Follow actions and model calls
 
@@ -261,7 +262,7 @@ Exact all-attempt means/medians are null where coverage is incomplete; see the
 `input_receipt.json` binds both projections to source files,
 observed URLs, validity date and per-state eligibility. Original state IDs and
 full execution chronology survive gaps. Shared history carries no DOM target
-descriptions or actor notes. Export output must remain outside its source recording.
+descriptions or actor notes. Exports of pairs ready for comparison are not included in the invariant part of the record.
 Validation establishes file consistency, while answer correctness is assessed by
 the independent completion grade.
 

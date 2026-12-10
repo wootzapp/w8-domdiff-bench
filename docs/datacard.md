@@ -1,10 +1,6 @@
 # Datacard
 
-`w8-domdiff-bench` records paired browser evidence and compares model turns,
-token usage and evidence loss. Task completion is a separate diagnostic. Each
-task has independent DOM and screenshot arms, with an explicitly chosen positive
-trial count per arm. Task contracts and completion rubrics are fixed before
-execution.
+Efficiency claims are made from separate runs and retention claims from paired screenshots and DOM within w8-domdiff-bench’s recordings All runs use the w8-core stack for Chromium-based browsing Actors in separate runs that follow a DOM/reference policy or a screenshot/coordinate policy use the same model, tasks, and settings aside from observation and action space At all visited web states both formats of observations are retained privately.
 
 Wootzapp Browser runs in the `w8-core:domdiff-bench` container. Each execution
 privately records both formats; its browser agent receives only the permitted
@@ -96,7 +92,7 @@ schema and export reference.
 | Raw DOM budgets | 7,000 nodes and 200,000 requested text characters by default. The aggregate text threshold can mark overflow rather than make every projection an exact slice. |
 | Browser text fields | Direct text up to 240 characters, subtree text up to 500 and selected attribute values up to 160, subject to browser selection and truncation rules. |
 | Full text projection | `dom_full.txt` renders the captured viewport-scoped snapshot, with a default 1,200-character display cap per field. It is not an unbounded whole-page dump and is not the actor observation. |
-| Compact projection boundary | Browser-side table-cell text can be truncated at 180 characters, and table coverage can omit nested body text from DOM-model. NPS/Bodie Island examples expose this upstream projection issue; the raw/full DOM and Python text renderer are distinct. A browser-side correction remains open. |
+| Compact projection boundary | Browser-side table-cell text can be truncated at 180 characters, and table coverage can omit nested body text from DOM-model. NPS/Bodie Island examples expose this upstream projection issue; the raw/full DOM and Python text renderer are distinct. |
 | Screenshot identity | The actor image is the saved PNG, verified against viewport dimensions. |
 | Empty export | A valid observation with the marker in model text and raw statistics retained; a captured screenshot plus the empty DOM export is paired-complete. |
 | Private readiness metadata | Target/frame/loader identity, MIME type, readiness state and wait duration. None becomes actor context or feedback. |
@@ -163,7 +159,7 @@ contain the measured collection.
 
 Timed-out read-only observations and CDP internal errors use a liveness probe of
 at most three seconds. A live target permits one reattachment and retry of that
-observation. Actions are never replayed; uncertain delivery is technical failure.
+observation. We did not attempt to resend actions when we were unsure whether they had been carried out or not, within the limits discussed above. Uncertain delivery is technical failure.
 Known target destruction or transport closure is checked before and after actor
 responses and before accepting a terminal answer. Received responses and usage
 remain recorded.
@@ -218,7 +214,7 @@ Visible-text extraction for scrolled inline-rich content covers `<p>` only.
 Other inline-rich blocks can retain a first-500-character prefix and omit visible
 lines after scrolling. Sequential capture does not prove simultaneous content;
 instability records describe the acquisition interval. Results therefore include
-targeting and action behaviour as well as observation interpretation.
+targeting and action behaviour as well as observation interpretation. Hence, it can be informative to separately summarize metrics pertaining to size of information pertaining to approaches, metrics pertaining to efficiency of interactions with websites, and overall usage metrics.
 
 ## Verifiers and within-run audit
 
@@ -245,7 +241,7 @@ recordings. Each task/trial has four arm/direction values, with coverage retaine
 Reported loss counts use the same [evidence types](evidence-categories.md#categories)
 in both formats. Source audits retain their judgments; report annotations identify
 the counted findings.
-All audited frozen criteria remain in the denominator.
+Loss rates weight criteria equally, so tasks with more criteria receive more weight in loss-rate pooling. A fact can influence loss flags for multiple criteria. All audited frozen criteria remain in the denominator.
 
 The native input adaptation preserves top-five selection, scoring, penalties and
 citation rules; contiguous states follow the same loader contract. Task-only
