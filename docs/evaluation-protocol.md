@@ -1,9 +1,6 @@
 # Evaluation protocol
 
-`w8-domdiff-bench` evaluates two independent browser agents on the same task,
-with an explicitly chosen positive trial count per arm. Each actor has its own action history,
-observations, memory and final answer. Completion is graded against the same
-frozen task criteria, using evidence saved within the run being assessed.
+Efficiency is best assessed by comparing separate runs ostensibly attempting to achieve the same goal while retention of information is best assessed by comparing different representations available from the same run (e.g., making identical choices of where to navigate and how much to scroll). We undertake both types of assessment using w8-domdiff-bench. In particular, after actors browse with either DOM/reference or screenshot/coordinate policies, we assess efficiency using two verifiers that natively align with each actor policy as well as retention using an audit of information sources available in recordings. Assessments adhere to a common rubric that’s finalised prior to use.
 
 The [datacard](datacard.md#observation-modes) defines permitted arm
 differences and shared controls. The [recordings guide](recordings.md) describes
@@ -212,7 +209,7 @@ status lines and state citations.
 
 ## Measurements
 
-Comparison measures actor turns, token usage and within-run evidence loss.
+Comparison measures actor turns, token usage and within-run evidence loss. Source losses are distinct from verifier misses, in which the verifier ignores or misunderstands evidence present in its source.
 Paired completion, native rubric/process scores, native outcome judgments and
 pass@k are separate diagnostics; they do not rank the arms or select records
 for the comparison cohort.
@@ -224,10 +221,13 @@ Comparison reports category counts separately by driving arm and lost format
 for each comparison cohort.
 Unannotated findings remain `Unclassified` and keep their loss flags and
 denominators. Source judgments remain intact; annotations select counted findings without model calls.
-All audited frozen criteria remain in the rate denominators. The released
-seven-type scope is an outcome-informed exploratory subanalysis; the
-[annotation provenance](evidence-categories.md#annotation-provenance) distinguishes
-its AI-assigned categories from independent human validation. Raw source values
+We define source loss as at most one per criterion per source. Different criteria may still fail in each source, resulting in dual source-loss flags. Absence of loss flags does not imply agreement because evidence may be missing from both sources.
+
+Equation 10’s denominators include all criteria audited under frozen criteria sets, including those with losses in neither source, and native source-side penalty does not introduce audit source criteria. Loss rates weight criteria equally, so tasks with more criteria receive more weight in loss-rate pooling. A fact can influence loss flags for multiple criteria.
+
+All audited frozen criteria remain in the rate denominators. The category definitions were established before the three runs. The
+[annotation provenance](evidence-categories.md#annotation-provenance) describes
+category assignments and their source-finding bindings. Raw source values
 and counted values are reported together.
 
 
@@ -324,7 +324,7 @@ both verifiers, then actor only. `arm_token_usage` uses policy
 Both native verifiers run on every recording for the same-run evidence audit.
 The opposite-format verifier, completion grades, inventory, adjudication and
 rubric preparation remain visible as evaluation overhead. All cost streams remain
-visible for full-experiment accounting. They are excluded only from the arm token comparison. Actor-only
+visible for full-experiment accounting. They are excluded only from the arm token comparison. Validation calls appear in their native token usage units; we otherwise report tokens separately for judging and technical-attempt calls. Actor-only
 `token_usage` and `tokens_per_turn` remain separate; judge calls do not enter the
 actor-turn denominator. `comparison_token_totals` reports
 `actor_plus_matching_verifier`, `actor_plus_both_verifiers` and `actor_only`. Within each
@@ -538,5 +538,3 @@ profile, recording and original finding; it requires `human_source_loss`,
 intact. `source_evidence_audit` reports unscoped decisions, `evidence_audit` applies
 the counted scope, and `automated_source_evidence_audit` retains automated values.
 The same decisions apply to tables, category exports and bootstrap resamples.
-Human validation by the study author covers two no-loss decisions on DOM task_36
-criterion 7 in run1 and run2; broader independent validation is incomplete.

@@ -1,9 +1,6 @@
 # browser-agent-tasks
 
-The `browser-agent-tasks` dataset accompanies `w8-domdiff-bench` and contains
-40 public, read-only browser tasks: 10 each at easy, medium, hard and complex
-difficulty. Each task identifies a `start_url` and a
-`stopping_condition` describing the required final deliverables.
+browser-agent-tasks documents 40 publicly accessible tasks to browse websites read-only. There are 10 tasks apiece considered easy, medium, hard and complex (IDs ascend accordingly). Aside from more onerous tasks tending to traverse more websites and solicit more pieces of information they may necessitate more manoeuvring, stipulations, appraisals or computations. All tasks tolerate 200 turns.
 
 The catalog and frozen rubrics are hosted on the
 [`browser-agent-tasks` dataset](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks).

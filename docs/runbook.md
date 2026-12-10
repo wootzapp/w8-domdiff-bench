@@ -335,7 +335,7 @@ Estimates above 50% input capacity trigger `countTokens` with a recorded fallbac
 confirmed/estimated overflow above 95% stops technically without truncation.
 Received responses count as turns; preflight/failed transport attempts do not.
 [Recovery rules](datacard.md#browser-recovery) allow transient request retries and
-one fresh technical rerun, without replaying actions. Website blocks, actor failures,
+one fresh technical rerun. We did not attempt to resend actions when we were unsure whether they had been carried out or not, within the limits discussed above. Website blocks, actor failures,
 turn caps and provider auth/quota/billing do not trigger that rerun. Final-attempt
 recordings supply the actor receipts. Final technical outcomes stay outside
 turn, token and evidence-loss comparisons; all attempt costs remain accounted for.

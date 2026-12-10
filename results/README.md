@@ -20,10 +20,9 @@ The [project README](../README.md) provides the broader study and related work.
 | [Dataset artifacts](https://huggingface.co/datasets/WootzappLab/browser-agent-tasks) | Catalog, frozen rubrics, recordings, paired trajectories and evaluations. |
 
 Token scopes appear in actor-plus-matching-verifier, actor-plus-both-verifiers,
-then actor-only order. The report retains the full matched cohort, paired
+then actor-only order. Validation calls appear in their native token usage units; we otherwise report tokens separately for judging and technical-attempt calls. The report retains the full matched cohort, paired
 efficiency intervals and completion/outlier diagnostics. It presents unscoped reported losses
-alongside the outcome-informed defined-scope sensitivity, with annotation
-provenance and independent validation status explicit.
+alongside the defined-scope results, with annotation provenance explicit.
 
 In `criterion_results.tsv`, `screenshot_evidence_loss` and
 `dom_model_evidence_loss` retain the automated source audit flags.

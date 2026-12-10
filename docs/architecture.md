@@ -1,11 +1,6 @@
 # Architecture
 
-`w8-domdiff-bench` runs browser agents in independent DOM and screenshot arms
-and records both representations of each visited state. The framework measures
-model turns, token usage and within-run evidence loss. Its launcher schedules
-tasks, the recorder binds observations to actions, and the evaluation pipeline
-applies frozen rubrics through completion grading, native verifiers and source
-audits. Completion grades are reported as diagnostics.
+Efficiency is best assessed by comparing separate runs ostensibly attempting to achieve the same goal while retention of information is best assessed by comparing different representations available from the same run (e.g., making identical choices of where to navigate and how much to scroll). We undertake both types of assessment using w8-domdiff-bench. In particular, after actors browse with either DOM/reference or screenshot/coordinate policies, we assess efficiency using two verifiers that natively align with each actor policy as well as retention using an audit of information sources available in recordings. Assessments adhere to a common rubric that’s finalised prior to use.
 
 The browser runs in a `w8-core` container. The recorder and model clients run on
 the host, connecting to the browser through CDP and the installed action CLI.
@@ -177,7 +172,7 @@ operational traces remain durable throughout it.
 A known active-target crash or destruction stops further attached calls. A
 detached observation session can be reattached. Read-only timeout/internal
 errors use a liveness probe and, for a live target, one reattachment and
-observation retry. An action with uncertain delivery is not replayed. Exact
+observation retry. We did not attempt to resend actions when we were unsure whether they had been carried out or not, within the limits discussed above. Exact
 target IDs and a tab/opener registry bind observation to the selected page.
 Private identity values live in an isolated JavaScript world. The CLI's active
 target is verified through CDP inspector metadata without reading or writing
@@ -201,7 +196,7 @@ its content into `dom_model.json`, and the text renderer creates
 `dom_model.txt`. Browser-side table-cell clipping at 180 characters and coverage
 marking can omit nested article text, as in NPS/Bodie Island captures. This
 upstream compact-projection issue is distinct from full-DOM availability and
-Python text rendering; its browser-side correction remains open.
+Python text rendering; the recordings retain that projection boundary.
 
 Stored model DOM retains the browser's identifiers. Actor-facing text masks
 numeric ChromiumRL IDs and filters inactive targeting/scroll instructions so
@@ -221,7 +216,7 @@ Both auxiliary verifiers grade each final recording using its own evidence.
 The DOM package packs and analyses DOM-model text; the screenshot package
 selects and analyses images. They use native process/outcome policies and
 separate runtime penalties. The audit inventories both source formats and
-adjudicates directional losses and verifier interpretation errors. Its shared
+adjudicates directional losses and verifier interpretation errors. Source losses are distinct from verifier misses, in which the verifier ignores or misunderstands evidence present in its source. Its shared
 context includes only recorded execution facts and verified observed URLs.
 Native earned points require finite nonboolean values within each criterion's
 weight; exhausted scoring is ungraded with null scores and a reason. Native
@@ -239,8 +234,7 @@ Available states retain their source IDs and remain in their own verifier even
 when the other format is missing. Directional audit decisions use only complete,
 paired states with no navigation inside the evidence-acquisition interval.
 Content/paint change flags are diagnostics, not another eligibility filter.
-Staged evidence, judge results and coverage live outside the immutable actor
-recording and are bound by hashes. Resume and comparison use the normalized
+Exports of pairs ready for comparison are not included in the invariant part of the record. Staged evidence, judge results and coverage are bound by hashes. Resume and comparison use the normalized
 [effective settings
 contract](evaluation-protocol.md#effective-settings-contract), including request
 policies, prompt/schema identities, rubric bindings and browser source
